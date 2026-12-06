@@ -596,6 +596,7 @@ const MMApp = (() => {
 
     const url = getProductUrl(p);
     if (push) pushUrl(url, `${p.name} — Mat Mohol BD`);
+    else document.title = `${p.name} — Mat Mohol BD`;
 
     renderProductDetailPage();
     showPageView('product');
@@ -611,6 +612,61 @@ const MMApp = (() => {
   function changePdpQty(delta) {
     state.pdpQty = Math.max(1, Math.min(20, (state.pdpQty || 1) + delta));
     renderProductDetailPage();
+  }
+
+  function shareToMessenger(url, text) {
+    const shareText = `${text}\n${url}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(shareText).catch(() => {});
+    }
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    if (isMobile) {
+      window.location.href = `fb-messenger://share/?link=${encodeURIComponent(url)}`;
+      setTimeout(() => {
+        window.open('https://www.messenger.com/', '_blank', 'noopener');
+      }, 900);
+    } else {
+      window.open('https://www.messenger.com/', '_blank', 'noopener');
+    }
+    toast('Link copied! Paste & send in Messenger');
+  }
+
+  function buildSocialShareBar({ url, text, label = 'SHARE', center = false, sublabel = '' }) {
+    const safeUrl = url || window.location.origin;
+    const safeText = text || 'Mat Mohol BD — Premium Carpets, Prayer Mats & Home Rugs';
+    const fbHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(safeUrl)}&quote=${encodeURIComponent(safeText)}`;
+    const waHref = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${safeText}\n${safeUrl}`)}`;
+    const tgHref = `https://t.me/share/url?url=${encodeURIComponent(safeUrl)}&text=${encodeURIComponent(safeText)}`;
+    const liHref = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(safeUrl)}`;
+    const encUrl = encodeURIComponent(safeUrl);
+    const encText = encodeURIComponent(safeText);
+
+    const btnBase = 'w-10 h-10 rounded-full border border-[#e3d9dc] bg-white text-[#222222] inline-flex items-center justify-center text-[16px] shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md';
+    return `
+      <div class="${center ? 'flex flex-col items-center gap-2.5' : 'flex flex-wrap items-center gap-2.5'}">
+        <div class="${center ? 'text-center' : ''}">
+          <span class="font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7a646b]">${label}</span>
+          ${sublabel ? `<p class="text-[12px] text-[#666666] mt-0.5">${sublabel}</p>` : ''}
+        </div>
+        <div class="flex items-center ${center ? 'justify-center' : ''} gap-2.5">
+          <a href="${fbHref}" target="_blank" rel="noopener noreferrer" title="Share on Facebook" aria-label="Share on Facebook" class="${btnBase} hover:bg-[#1877F2] hover:border-[#1877F2] hover:text-white">
+            <i class="fa-brands fa-facebook-f"></i>
+          </a>
+          <button type="button" onclick="MMApp.shareToMessenger(decodeURIComponent('${encUrl}'), decodeURIComponent('${encText}'))" title="Share on Messenger" aria-label="Share on Messenger" class="${btnBase} hover:bg-[#0084FF] hover:border-[#0084FF] hover:text-white cursor-pointer">
+            <i class="fa-brands fa-facebook-messenger"></i>
+          </a>
+          <a href="${waHref}" target="_blank" rel="noopener noreferrer" title="Share on WhatsApp" aria-label="Share on WhatsApp" class="w-10 h-10 rounded-full border border-[#25D366] bg-[#25D366] text-white inline-flex items-center justify-center text-[18px] shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#1fb857] hover:shadow-md">
+            <i class="fa-brands fa-whatsapp"></i>
+          </a>
+          <a href="${tgHref}" target="_blank" rel="noopener noreferrer" title="Share on Telegram" aria-label="Share on Telegram" class="${btnBase} hover:bg-[#26A5E4] hover:border-[#26A5E4] hover:text-white">
+            <i class="fa-brands fa-telegram"></i>
+          </a>
+          <a href="${liHref}" target="_blank" rel="noopener noreferrer" title="Share on LinkedIn" aria-label="Share on LinkedIn" class="${btnBase} hover:bg-[#0A66C2] hover:border-[#0A66C2] hover:text-white">
+            <i class="fa-brands fa-linkedin-in"></i>
+          </a>
+        </div>
+      </div>
+    `;
   }
 
   function renderProductDetailPage() {
@@ -728,6 +784,15 @@ const MMApp = (() => {
               <i class="fa-brands fa-whatsapp text-[18px]"></i>
               <span>Direct WhatsApp Order · 01406-188995</span>
             </a>
+
+            <!-- Social Share Bar (Facebook, Messenger, WhatsApp, Telegram, LinkedIn) -->
+            <div class="pt-3 mt-1 border-t border-[#f0e9eb]">
+              ${buildSocialShareBar({
+                url: liveShareUrl,
+                text: `Check out ${p.name} (${size.label}) — ${formatMoney(size.price)} at Mat Mohol BD!`,
+                label: 'SHARE'
+              })}
+            </div>
           </div>
 
           <!-- Specs & Trust Grid -->
@@ -930,6 +995,13 @@ const MMApp = (() => {
             <i class="fa-brands fa-whatsapp text-[16px]"></i>
             <span>Direct WhatsApp Order · 01406-188995</span>
           </a>
+          <div class="pt-2.5 border-t border-[#f0e9eb]">
+            ${buildSocialShareBar({
+              url: `${window.location.origin}${getProductUrl(p)}`,
+              text: `Check out ${p.name} (${size.label}) — ${formatMoney(size.price)} at Mat Mohol BD!`,
+              label: 'SHARE'
+            })}
+          </div>
         </div>
       </div>
     `;
@@ -1371,9 +1443,38 @@ const MMApp = (() => {
     }).join('');
   }
 
+  function getCartSharePayload(orderRef = '') {
+    const items = state.cart.length ? state.cart : (state.lastOrderedItems || []);
+    const firstItem = items[0];
+    const prod = firstItem ? findProductBySlugOrId(firstItem.productId) : state.activeProduct;
+    const url = prod ? `${window.location.origin}${getProductUrl(prod)}` : window.location.origin;
+    const names = items.map((i) => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ''}`).join(', ');
+    if (orderRef) {
+      const text = names
+        ? `I just ordered ${names} from Mat Mohol BD! (Order #${orderRef}) — Check it out:`
+        : `I just placed an order (#${orderRef}) at Mat Mohol BD! Check out their handcrafted carpets & mats:`;
+      return { url, text };
+    }
+    const text = names
+      ? `Thinking of ordering ${names} from Mat Mohol BD — what do you think?`
+      : 'Check out Mat Mohol BD — Premium Carpets, Prayer Mats & Home Rugs in Bangladesh!';
+    return { url, text };
+  }
+
   function openCheckoutModal() {
     closeDrawer('cart-drawer');
     renderCheckoutGateways();
+    const shareEl = document.getElementById('checkout-form-share');
+    if (shareEl) {
+      const payload = getCartSharePayload();
+      shareEl.innerHTML = buildSocialShareBar({
+        url: payload.url,
+        text: payload.text,
+        label: 'SHARE',
+        center: true,
+        sublabel: 'Ask friends or share this product before ordering'
+      });
+    }
     document.getElementById('checkout-form-view').classList.remove('hidden');
     document.getElementById('checkout-gateway-view').classList.add('hidden');
     document.getElementById('checkout-success-view').classList.add('hidden');
@@ -1381,8 +1482,20 @@ const MMApp = (() => {
   }
 
   function showOrderSuccess(orderRef, trxId = '') {
+    state.lastOrderedItems = state.cart.map((i) => ({ ...i }));
     document.getElementById('order-ref').textContent = orderRef;
     document.getElementById('order-trx-line').textContent = trxId ? `Payment Verified · TrxID: ${trxId}` : 'Cash on Delivery confirmed';
+    const successShareEl = document.getElementById('order-success-share-box');
+    if (successShareEl) {
+      const payload = getCartSharePayload(orderRef);
+      successShareEl.innerHTML = buildSocialShareBar({
+        url: payload.url,
+        text: payload.text,
+        label: 'SHARE YOUR ORDER',
+        center: true,
+        sublabel: 'Share with friends & family on Facebook, Messenger, WhatsApp, Telegram or LinkedIn'
+      });
+    }
     document.getElementById('checkout-form-view').classList.add('hidden');
     document.getElementById('checkout-gateway-view').classList.add('hidden');
     document.getElementById('checkout-success-view').classList.remove('hidden');
@@ -1766,6 +1879,7 @@ const MMApp = (() => {
     renderProductDetailPage,
     resetCategoryPageFilters,
     copyCurrentUrl,
+    shareToMessenger,
     openCatalog,
     resetCatalogFilters,
     openProductModal,

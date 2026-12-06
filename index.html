@@ -1135,6 +1135,7 @@
             CONFIRM &amp; PROCEED
           </button>
         </form>
+        <div id="checkout-form-share" class="mt-4 pt-4 border-t border-[#f0e8ea]"></div>
       </div>
 
       <!-- Sandbox / Gateway Payment Verification View (bKash / Nagad / SSLCommerz / Stripe) -->
@@ -1172,7 +1173,8 @@
         </div>
         <h3 class="font-serif text-[30px] text-burgundy">Order Confirmed!</h3>
         <p class="text-[14px] text-[#555555]">Thank you for shopping with <strong>Mat Mohol BD</strong>. Your order <span id="order-ref" class="font-mono font-semibold text-burgundy">MM-8492</span> has been saved to our system.<br/><span id="order-trx-line" class="text-[12.5px] text-forest font-mono"></span></p>
-        <div class="flex flex-wrap justify-center gap-2">
+        <div id="order-success-share-box" class="py-3.5 px-4 rounded-2xl bg-blush/80 border border-[#ebe0e3]"></div>
+        <div class="flex flex-wrap justify-center gap-2 pt-1">
           <button onclick="MMApp.closeModal('checkout-modal')" class="mm-pill-btn bg-burgundy text-peach px-7 py-3">CONTINUE SHOPPING</button>
         </div>
       </div>
