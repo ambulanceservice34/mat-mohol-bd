@@ -7,11 +7,11 @@
   <meta name="description" content="Mat Mohol BD — Shop washable rugs, chunky wool rugs, golden Bangladeshi jute rugs, hallway runners, shaggy rugs, and artisan cushions with fast nationwide delivery." />
 
   <!-- Brand Icon & Favicon (Mat Mohol BD Facebook Logo) -->
-  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png" />
-  <link rel="shortcut icon" type="image/png" href="assets/favicon.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png" />
+  <link rel="shortcut icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
   <meta property="og:title" content="Mat Mohol BD — Premium Rugs & Mats" />
-  <meta property="og:image" content="assets/mat-mohol-bd-logo.jpg" />
+  <meta property="og:image" content="/assets/mat-mohol-bd-logo.jpg" />
 
   <!-- Google Fonts CDN: Exact editorial trio (DM Serif Text, Work Sans, Spline Sans Mono) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -56,7 +56,7 @@
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 
   <!-- Custom Storefront Styles -->
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body class="bg-white text-[#111111] font-sans antialiased">
 
@@ -71,8 +71,8 @@
         <button id="mobile-menu-btn" aria-label="Open menu" class="lg:hidden p-2 -ml-1.5 text-[#111111] hover:text-burgundy">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
-        <a href="#top" class="flex items-center gap-2 sm:gap-2.5 group" onclick="window.scrollTo({top:0,behavior:'smooth'})">
-          <img src="assets/logo-circle.png" alt="Mat Mohol BD Logo" class="w-9 h-9 sm:w-12 sm:h-12 rounded-full object-contain shadow-sm ring-1 ring-[#7a4b1f]/25 group-hover:scale-105 transition-transform duration-200" />
+        <a href="/" class="flex items-center gap-2 sm:gap-2.5 group" onclick="event.preventDefault(); MMApp.navigateHome();">
+          <img src="/assets/logo-circle.png" alt="Mat Mohol BD Logo" class="w-9 h-9 sm:w-12 sm:h-12 rounded-full object-contain shadow-sm ring-1 ring-[#7a4b1f]/25 group-hover:scale-105 transition-transform duration-200" />
           <div class="flex flex-col leading-none">
             <span class="font-serif text-[18px] sm:text-[25px] tracking-[-0.02em] text-[#2a170c] group-hover:text-burgundy transition-colors">Mat Mohol BD</span>
             <span class="font-mono text-[7.5px] sm:text-[9px] tracking-[0.16em] uppercase text-rose mt-0.5">Premium Rugs &amp; Mats</span>
@@ -238,9 +238,119 @@
   </div>
 
   <!-- =========================================================
-       MAIN STOREFRONT CONTENT
+       MAIN STOREFRONT CONTENT (Home · Category Page · Product Page)
        ========================================================= -->
   <main>
+
+    <!-- DEDICATED CATEGORY / COLLECTION PAGE (/category/:slug & /shop) -->
+    <div id="category-page-view" class="hidden">
+      <section class="bg-blush/80 border-b border-[#ece3e6]">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-9">
+          <nav aria-label="Breadcrumb" class="flex items-center flex-wrap gap-1.5 text-[12.5px] text-rose mb-3">
+            <a href="/" onclick="event.preventDefault(); MMApp.navigateHome();" class="hover:text-burgundy hover:underline">Home</a>
+            <span>›</span>
+            <a href="/shop" onclick="event.preventDefault(); MMApp.navigateCategory({});" class="hover:text-burgundy hover:underline">Shop</a>
+            <span id="cat-breadcrumb-sep">›</span>
+            <span id="cat-breadcrumb-current" class="text-burgundy font-medium">Category</span>
+          </nav>
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h1 id="cat-page-title" class="font-serif text-[32px] sm:text-[44px] leading-tight text-[#111111]">All Carpets &amp; Mats</h1>
+              <p id="cat-page-subtitle" class="text-[14px] text-rose mt-1">Showing curated Mat Mohol BD pieces</p>
+            </div>
+            <button onclick="MMApp.copyCurrentUrl()" class="self-start md:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#ddd3d6] hover:border-burgundy text-[12px] font-medium text-burgundy transition">
+              <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Copy Category Link
+            </button>
+          </div>
+
+          <!-- 8 Official Category Quick-Switch Pills -->
+          <div id="cat-page-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-5 pb-1"></div>
+        </div>
+      </section>
+
+      <!-- Sticky Category Filter & Sort Toolbar -->
+      <section class="border-b border-[#efe7e9] bg-white">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-3.5 flex flex-wrap items-center gap-2.5 text-[13px]">
+          <select id="cp-filter-style" class="h-9 px-3 rounded-full bg-blush/60 border border-[#ddd3d6] focus:outline-none">
+            <option value="">All Styles</option>
+            <option value="Traditional">Traditional</option>
+            <option value="Vintage">Vintage</option>
+            <option value="Scandi">Scandi</option>
+          </select>
+          <select id="cp-filter-room" class="h-9 px-3 rounded-full bg-blush/60 border border-[#ddd3d6] focus:outline-none">
+            <option value="">All Rooms</option>
+            <option value="Living Room">Living Room</option>
+            <option value="Bedroom">Bedroom</option>
+            <option value="Kitchen">Kitchen</option>
+            <option value="Dining">Dining</option>
+            <option value="Hallway">Hallway</option>
+          </select>
+          <select id="cp-filter-color" class="h-9 px-3 rounded-full bg-blush/60 border border-[#ddd3d6] focus:outline-none">
+            <option value="">All Colours</option>
+            <option value="Red">Red</option>
+            <option value="Green">Green</option>
+            <option value="Blue">Blue</option>
+            <option value="Cream">Cream</option>
+            <option value="Beige">Beige</option>
+            <option value="Pink">Pink</option>
+            <option value="Brown">Brown</option>
+            <option value="Multi">Multi</option>
+          </select>
+          <label class="inline-flex items-center gap-2 px-3.5 h-9 rounded-full bg-blush/60 border border-[#ddd3d6] cursor-pointer select-none">
+            <input id="cp-filter-washable" type="checkbox" class="accent-burgundy" />
+            <span>Washable Only</span>
+          </label>
+          <div class="ml-auto flex items-center gap-2">
+            <select id="cp-filter-sort" class="h-9 px-3 rounded-full bg-white border border-[#ddd3d6] focus:outline-none">
+              <option value="featured">Sort: Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="rating">Highest Rated</option>
+            </select>
+            <button onclick="MMApp.resetCategoryPageFilters()" class="text-[12px] text-burgundy underline px-1.5">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Category Products Grid -->
+      <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12">
+        <div id="cat-page-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6"></div>
+      </section>
+    </div>
+
+    <!-- DEDICATED PRODUCT DETAIL PAGE (/product/:slug) -->
+    <div id="product-page-view" class="hidden">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-8">
+        <!-- Breadcrumb + Share Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#f0e9eb] mb-6 sm:mb-8">
+          <nav aria-label="Breadcrumb" class="flex items-center flex-wrap gap-1.5 text-[12.5px] text-rose">
+            <a href="/" onclick="event.preventDefault(); MMApp.navigateHome();" class="hover:text-burgundy hover:underline">Home</a>
+            <span>›</span>
+            <a id="pdp-breadcrumb-cat" href="/shop" class="hover:text-burgundy hover:underline">Category</a>
+            <span>›</span>
+            <span id="pdp-breadcrumb-name" class="text-burgundy font-medium truncate max-w-[260px] sm:max-w-[440px]">Product</span>
+          </nav>
+          <button onclick="MMApp.copyCurrentUrl()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[12px] font-medium text-burgundy transition">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i> Copy Product Link
+          </button>
+        </div>
+
+        <!-- Main 2-Column PDP Body -->
+        <div id="pdp-page-body" class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12"></div>
+
+        <!-- Related Products ("You May Also Like") -->
+        <section class="mt-16 pt-12 border-t border-[#f0e9eb]">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="font-serif text-[28px] sm:text-[34px] text-[#111111]">You May Also Like</h2>
+            <a id="pdp-view-more-cat" href="/shop" class="text-[13.5px] font-medium text-burgundy underline underline-offset-4">View all in category →</a>
+          </div>
+          <div id="pdp-related-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- HOMEPAGE VIEW (/) -->
+    <div id="home-page-view">
 
     <!-- 1. HERO CAROUSEL + 3-COLUMN TRUST STRIP -->
     <section class="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 pt-3 sm:pt-4 pb-5">
@@ -494,10 +604,10 @@
     <!-- 11. 50/50 PROMO PAIR ("Soft Underfoot" / "Outlet" with Bicycle Rug Line-Art) -->
     <section class="w-full grid grid-cols-1 lg:grid-cols-2 min-h-[600px]">
       <!-- Left: Full-Bleed Velvet Carpet Texture + Floating White Card -->
-      <div class="relative flex items-center justify-center p-8 sm:p-14 bg-cover bg-center min-h-[520px]" style="background-image: url('assets/products/clean-premium-carpet-royal-gold.jpg');">
+      <div class="relative flex items-center justify-center p-8 sm:p-14 bg-cover bg-center min-h-[520px]" style="background-image: url('/assets/products/clean-premium-carpet-royal-gold.jpg');">
         <div class="bg-white rounded-xl shadow-lg p-6 sm:p-7 w-full max-w-[390px] text-center">
           <div class="rounded-lg overflow-hidden aspect-[16/10] mb-6 bg-blush">
-            <img src="assets/products/clean-prayer-mat-emerald.jpg" alt="Mat Mohol BD Velvet Prayer Mat" class="w-full h-full object-cover" loading="lazy" />
+            <img src="/assets/products/clean-prayer-mat-emerald.jpg" alt="Mat Mohol BD Velvet Prayer Mat" class="w-full h-full object-cover" loading="lazy" />
           </div>
           <h3 class="font-serif text-[34px] text-[#111111] mb-5">Soft Underfoot</h3>
           <button data-open-catalog='{"title":"Prayer Mat","category":"Prayer Mat"}' class="mm-pill-btn w-full bg-burgundy text-peach py-3.5 px-6">
@@ -563,6 +673,8 @@
       <div class="mt-5 flex items-center justify-center gap-2" id="community-dots"></div>
     </section>
 
+    </div><!-- /#home-page-view -->
+
   </main>
 
   <!-- =========================================================
@@ -626,7 +738,7 @@
       <!-- Middle Bar: Brand Emblem + Trust Badge + Social Icons -->
       <div class="py-6 border-t border-[#e7dde0] flex flex-col sm:flex-row items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-12 h-12 rounded-full object-contain shadow-sm ring-1 ring-[#7a4b1f]/20" />
+          <img src="/assets/logo-circle.png" alt="Mat Mohol BD" class="w-12 h-12 rounded-full object-contain shadow-sm ring-1 ring-[#7a4b1f]/20" />
           <div class="leading-tight">
             <p class="font-serif text-[18px] text-[#2a170c]">Mat Mohol BD</p>
             <p class="font-mono text-[9.5px] uppercase tracking-[0.16em] text-rose">Your Home, Our Care · Farmgate, Dhaka</p>
@@ -700,11 +812,11 @@
 
   <!-- Mobile Sticky Bottom App Navigation Bar (md:hidden) -->
   <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-[#e8e0e2] h-[60px] grid grid-cols-5 items-center text-[10.5px] font-medium text-[#4a353c]">
-    <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center justify-center gap-0.5 text-burgundy">
+    <button onclick="MMApp.navigateHome()" class="flex flex-col items-center justify-center gap-0.5 text-burgundy">
       <i data-lucide="home" class="w-5 h-5"></i>
       <span>Home</span>
     </button>
-    <button onclick="MMApp.openCatalog({title:'All Carpets & Mats'})" class="flex flex-col items-center justify-center gap-0.5 hover:text-burgundy">
+    <button onclick="MMApp.navigateCategory({title:'All Carpets & Mats'})" class="flex flex-col items-center justify-center gap-0.5 hover:text-burgundy">
       <i data-lucide="layout-grid" class="w-5 h-5"></i>
       <span>Shop</span>
     </button>
@@ -727,7 +839,7 @@
   <div id="chat-widget" class="hidden fixed bottom-22 right-5 z-40 w-[330px] sm:w-[360px] bg-white rounded-2xl shadow-2xl border border-[#e7dde0] overflow-hidden" style="bottom: 88px;">
     <div class="bg-burgundy text-white px-5 py-4 flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-10 h-10 rounded-full object-contain bg-[#fdf8ef] ring-2 ring-gold/60 shrink-0" />
+        <img src="/assets/logo-circle.png" alt="Mat Mohol BD" class="w-10 h-10 rounded-full object-contain bg-[#fdf8ef] ring-2 ring-gold/60 shrink-0" />
         <div>
           <p class="font-serif text-[18px] leading-tight">Mat Mohol BD</p>
           <p class="text-[11px] text-peach/85">WhatsApp: 01406-188995 · Farmgate, Dhaka</p>
@@ -766,7 +878,7 @@
     <div class="mm-drawer-panel-left w-[300px] max-w-[85vw] h-full bg-white flex flex-col">
       <div class="px-5 py-4 border-b border-[#efe7e9] flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-9 h-9 rounded-full object-contain" />
+          <img src="/assets/logo-circle.png" alt="Mat Mohol BD" class="w-9 h-9 rounded-full object-contain" />
           <span class="font-serif text-[20px] text-burgundy">Mat Mohol BD</span>
         </div>
         <button id="close-mobile-drawer" class="p-1 text-[#444444]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -953,10 +1065,10 @@
       <button onclick="MMApp.closeModal('vip-modal')" class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center">
         <i data-lucide="x" class="w-4 h-4"></i>
       </button>
-      <div class="sm:col-span-5 bg-cover bg-center min-h-[200px]" style="background-image: url('assets/products/lifestyle-carpet-blue.jpg');"></div>
+      <div class="sm:col-span-5 bg-cover bg-center min-h-[200px]" style="background-image: url('/assets/products/lifestyle-carpet-blue.jpg');"></div>
       <div class="sm:col-span-7 p-7 sm:p-8 flex flex-col justify-center">
         <div class="flex items-center gap-2.5 mb-2">
-          <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-9 h-9 rounded-full object-contain shadow-sm" />
+          <img src="/assets/logo-circle.png" alt="Mat Mohol BD" class="w-9 h-9 rounded-full object-contain shadow-sm" />
           <span class="font-mono text-[11px] uppercase tracking-[0.15em] text-rose">Mat Mohol BD VIP Club</span>
         </div>
         <h3 class="font-serif text-[32px] leading-tight text-burgundy mb-2">Unlock 20% Off</h3>
@@ -1077,8 +1189,8 @@
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-6 left-6 z-50 space-y-2 pointer-events-none"></div>
 
-  <!-- Scripts -->
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+  <!-- Scripts (root-absolute so /category/* and /product/* load cleanly on refresh) -->
+  <script src="/data.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>

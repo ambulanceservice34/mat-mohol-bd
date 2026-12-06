@@ -5,7 +5,11 @@
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/admin/", "destination": "/admin.html" },
     { "source": "/wp-admin", "destination": "/admin.html" },
-    { "source": "/wp-admin/", "destination": "/admin.html" }
+    { "source": "/wp-admin/", "destination": "/admin.html" },
+    { "source": "/category/(.*)", "destination": "/index.html" },
+    { "source": "/product/(.*)", "destination": "/index.html" },
+    { "source": "/shop", "destination": "/index.html" },
+    { "source": "/shop/(.*)", "destination": "/index.html" }
   ],
   "headers": [
     {

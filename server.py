@@ -1306,6 +1306,11 @@ class MatMoholHandler(SimpleHTTPRequestHandler):
             self.path = "/admin.html"
             return super().do_GET()
 
+        # Clean storefront SPA page routes (/category/..., /product/..., /shop)
+        if path == "/shop" or path.startswith("/shop/") or path.startswith("/category/") or path.startswith("/product/"):
+            self.path = "/index.html"
+            return super().do_GET()
+
         if path.startswith("/api/"):
             return self.handle_api_get(path, qs)
 

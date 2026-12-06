@@ -16,6 +16,8 @@ const MMApp = (() => {
     catalogFilter: {},
     activeProduct: null,
     selectedSizeIdx: 0,
+    pdpQty: 1,
+    currentView: 'home',
     paymentGateways: [
       { id: 'cod', name: 'Cash on Delivery (COD)', badge: 'COD', color: '#450e22', mode: 'live', config: {} },
       { id: 'bkash', name: 'bKash Payment', badge: 'bKash', color: '#e2136e', mode: 'sandbox', config: { merchant_number: '01406-188995' } },
@@ -40,12 +42,21 @@ const MMApp = (() => {
     return `${formatMoney(p.minPrice)} – ${formatMoney(p.maxPrice)}`;
   }
 
-  function getImg(keyOrUrl) {
-    if (!keyOrUrl) return DATA.images.fbLifestyleBlue || DATA.images.livingModern;
-    if (typeof keyOrUrl === 'string' && (keyOrUrl.startsWith('http') || keyOrUrl.startsWith('assets/') || keyOrUrl.startsWith('/'))) {
-      return keyOrUrl;
+  function normalizeAssetUrl(u) {
+    if (!u || typeof u !== 'string') return '/assets/products/lifestyle-carpet-blue.jpg';
+    if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('data:')) return u;
+    if (window.location.protocol.startsWith('http')) {
+      return u.startsWith('/') ? u : `/${u}`;
     }
-    return DATA.images[keyOrUrl] || DATA.images.fbLifestyleBlue || DATA.images.livingModern;
+    return u.replace(/^\//, '');
+  }
+
+  function getImg(keyOrUrl) {
+    if (!keyOrUrl) return normalizeAssetUrl(DATA.images.cleanLifestyleBlue || DATA.images.fbLifestyleBlue);
+    if (typeof keyOrUrl === 'string' && (keyOrUrl.startsWith('http') || keyOrUrl.startsWith('assets/') || keyOrUrl.startsWith('/'))) {
+      return normalizeAssetUrl(keyOrUrl);
+    }
+    return normalizeAssetUrl(DATA.images[keyOrUrl] || DATA.images.cleanLifestyleBlue || DATA.images.fbLifestyleBlue);
   }
 
   function getProdImg(p) {
@@ -54,6 +65,37 @@ const MMApp = (() => {
 
   function getProdRoomImg(p) {
     return getImg(p?.roomImageUrl || p?.roomImageKey || p?.imageUrl || p?.imageKey);
+  }
+
+  function slugify(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  function getCategoryUrl(categoryName) {
+    return categoryName ? `/category/${slugify(categoryName)}` : '/shop';
+  }
+
+  function getProductUrl(p) {
+    if (!p) return '/shop';
+    return `/product/${p.id}-${slugify(p.shortName || p.name)}`;
+  }
+
+  function findCategoryBySlug(slug) {
+    const clean = slugify(slug);
+    return (DATA.productCategories || []).find((c) => slugify(c.slug || c.name) === clean) || null;
+  }
+
+  function findProductBySlugOrId(raw) {
+    const s = decodeURIComponent(raw || '').trim().toLowerCase();
+    return (
+      DATA.products.find((p) => p.id.toLowerCase() === s) ||
+      DATA.products.find((p) => s.startsWith(p.id.toLowerCase() + '-')) ||
+      DATA.products.find((p) => slugify(p.shortName || p.name) === s || slugify(p.name) === s) ||
+      null
+    );
   }
 
   function getProduct(id) {
@@ -111,15 +153,18 @@ const MMApp = (() => {
     return html;
   }
 
-  /* ---------------- Reusable Product Card (Exact Kukoon Anatomy) ---------------- */
+  /* ---------------- Reusable Product Card (Exact Kukoon Anatomy + Real /product URL) ---------------- */
   function buildProductCard(p, compact = false) {
     const isComparing = state.compareIds.includes(p.id);
     const widthClass = compact ? 'w-full' : 'w-[215px] sm:w-[235px] shrink-0';
+    const pUrl = getProductUrl(p);
     return `
       <article class="mm-product-card ${widthClass} group flex flex-col">
-        <div class="relative aspect-square mm-rug-frame rounded-md overflow-hidden cursor-pointer mb-2.5" onclick="MMApp.openProductModal('${p.id}')">
-          <img src="${getProdImg(p)}" alt="${p.name}" loading="lazy" class="mm-product-img w-full h-full object-cover" />
-          ${p.badge ? `<span class="absolute top-0 left-0 bg-rose text-white text-[11px] font-medium px-2.5 py-1 tracking-[0.01em]">${p.badge}</span>` : ''}
+        <div class="relative aspect-square mm-rug-frame rounded-md overflow-hidden cursor-pointer mb-2.5">
+          <a href="${pUrl}" onclick="event.preventDefault(); MMApp.navigateProduct('${p.id}')" class="block w-full h-full">
+            <img src="${getProdImg(p)}" alt="${p.name}" loading="lazy" class="mm-product-img w-full h-full object-cover" />
+          </a>
+          ${p.badge ? `<span class="absolute top-0 left-0 bg-rose text-white text-[11px] font-medium px-2.5 py-1 tracking-[0.01em] pointer-events-none">${p.badge}</span>` : ''}
           <button
             onclick="event.stopPropagation(); MMApp.toggleCompare('${p.id}')"
             class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium shadow-sm transition ${isComparing ? 'bg-burgundy text-white' : 'bg-white/95 text-mauve hover:text-burgundy'}"
@@ -128,9 +173,9 @@ const MMApp = (() => {
           </button>
         </div>
 
-        <button onclick="MMApp.openProductModal('${p.id}')" class="text-left">
+        <a href="${pUrl}" onclick="event.preventDefault(); MMApp.navigateProduct('${p.id}')" class="text-left block">
           <h3 class="mm-product-title text-[13.5px] text-[#111111] truncate leading-snug">${p.name}</h3>
-        </button>
+        </a>
 
         <div class="flex items-center gap-1.5 mt-1 text-[12px]">
           ${renderStars(p.rating)}
@@ -400,22 +445,341 @@ const MMApp = (() => {
     document.getElementById('search-overlay').classList.add('hidden');
   }
 
-  /* ---------------- Full Catalog Modal ---------------- */
-  function openCatalog(filter = {}) {
+  /* ---------------- Dedicated Pages & Clean URL Router (/ , /category/:slug , /product/:slug , /shop) ---------------- */
+  function showPageView(viewName) {
+    state.currentView = viewName;
+    document.getElementById('home-page-view')?.classList.toggle('hidden', viewName !== 'home');
+    document.getElementById('category-page-view')?.classList.toggle('hidden', viewName !== 'category');
+    document.getElementById('product-page-view')?.classList.toggle('hidden', viewName !== 'product');
+  }
+
+  function pushUrl(url, title) {
+    if (window.location.protocol.startsWith('http') && window.location.pathname + window.location.search !== url) {
+      window.history.pushState({}, '', url);
+    }
+    if (title) document.title = title;
+  }
+
+  function copyCurrentUrl() {
+    navigator.clipboard?.writeText(window.location.href);
+    toast('Page link copied! Share anywhere.');
+  }
+
+  function navigateHome(push = true) {
     closeSearch();
     closeDrawer('mobile-drawer');
+    closeModal('catalog-modal');
+    closeModal('product-modal');
+    showPageView('home');
+    if (push) pushUrl('/', 'Mat Mohol BD — Handcrafted, Washable & Luxury Rugs in Bangladesh');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function buildFilterUrl(filter = {}) {
+    if (filter.category) {
+      return getCategoryUrl(filter.category);
+    }
+    const params = new URLSearchParams();
+    if (filter.tab) params.set('tab', filter.tab);
+    if (filter.style) params.set('style', filter.style);
+    if (filter.room) params.set('room', filter.room);
+    if (filter.color) params.set('color', filter.color);
+    if (filter.washable) params.set('washable', '1');
+    if (filter.sale) params.set('sale', '1');
+    const qs = params.toString();
+    return qs ? `/shop?${qs}` : '/shop';
+  }
+
+  function navigateCategory(filter = {}, push = true) {
+    closeSearch();
+    closeDrawer('mobile-drawer');
+    closeModal('catalog-modal');
+    closeModal('product-modal');
     state.catalogFilter = { ...filter };
 
-    document.getElementById('catalog-title').textContent = filter.title || filter.category || 'All Carpets & Mats';
-    document.getElementById('filter-category').value = filter.category || '';
-    document.getElementById('filter-style').value = filter.style || '';
-    document.getElementById('filter-room').value = filter.room || '';
-    document.getElementById('filter-color').value = filter.color || '';
-    document.getElementById('filter-washable').checked = Boolean(filter.washable);
-    document.getElementById('filter-sort').value = 'featured';
+    const title = filter.category || filter.title || 'All Carpets & Mats';
+    const url = buildFilterUrl(filter);
+    if (push) pushUrl(url, `${title} — Mat Mohol BD`);
 
-    renderCatalogGrid();
-    openModal('catalog-modal');
+    // Sync Category Page controls
+    document.getElementById('cat-page-title').textContent = title;
+    document.getElementById('cat-breadcrumb-current').textContent = title;
+    document.getElementById('cp-filter-style').value = filter.style || '';
+    document.getElementById('cp-filter-room').value = filter.room || '';
+    document.getElementById('cp-filter-color').value = filter.color || '';
+    document.getElementById('cp-filter-washable').checked = Boolean(filter.washable);
+    document.getElementById('cp-filter-sort').value = 'featured';
+
+    // Render 8-Category Quick Switcher Pills
+    const pillsEl = document.getElementById('cat-page-pills');
+    if (pillsEl) {
+      const allActive = !filter.category;
+      pillsEl.innerHTML = `
+        <a href="/shop" onclick="event.preventDefault(); MMApp.navigateCategory({title:'All Carpets & Mats'});"
+          class="shrink-0 px-4 py-1.5 rounded-full text-[13px] font-medium border transition ${allActive ? 'bg-burgundy text-peach border-burgundy' : 'bg-white text-[#333] border-[#ddd3d6] hover:border-burgundy'}">
+          All Products (${DATA.products.length})
+        </a>
+        ${(DATA.productCategories || []).map((c) => {
+          const active = filter.category === c.name;
+          const cnt = DATA.products.filter((p) => p.category === c.name).length;
+          return `
+            <a href="${getCategoryUrl(c.name)}" onclick="event.preventDefault(); MMApp.navigateCategory({title:'${c.name.replace(/'/g, "\\'")}', category:'${c.name.replace(/'/g, "\\'")}'});"
+              class="shrink-0 px-4 py-1.5 rounded-full text-[13px] font-medium border transition ${active ? 'bg-burgundy text-peach border-burgundy' : 'bg-white text-[#333] border-[#ddd3d6] hover:border-burgundy'}">
+              ${c.name} <span class="opacity-65 ml-0.5">(${cnt})</span>
+            </a>
+          `;
+        }).join('')}
+      `;
+    }
+
+    renderCategoryPageGrid();
+    showPageView('category');
+    if (window.lucide) lucide.createIcons();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetCategoryPageFilters() {
+    const keepCat = state.catalogFilter.category || '';
+    navigateCategory(keepCat ? { title: keepCat, category: keepCat } : { title: 'All Carpets & Mats' });
+  }
+
+  function renderCategoryPageGrid() {
+    const f = state.catalogFilter || {};
+    const style = document.getElementById('cp-filter-style')?.value || '';
+    const room = document.getElementById('cp-filter-room')?.value || '';
+    const color = document.getElementById('cp-filter-color')?.value || '';
+    const washable = document.getElementById('cp-filter-washable')?.checked || false;
+    const sort = document.getElementById('cp-filter-sort')?.value || 'featured';
+
+    let items = DATA.products.filter((p) => {
+      if (f.category && p.category !== f.category) return false;
+      if (style && p.style !== style) return false;
+      if (room && p.room !== room) return false;
+      if (color && p.color !== color) return false;
+      if (washable && !p.washable) return false;
+      if (!f.category && f.tab && !(p.tabs || []).includes(f.tab)) return false;
+      if (f.sale && !p.compareAt) return false;
+      return true;
+    });
+
+    if (sort === 'price-asc') items.sort((a, b) => a.minPrice - b.minPrice);
+    if (sort === 'price-desc') items.sort((a, b) => b.minPrice - a.minPrice);
+    if (sort === 'rating') items.sort((a, b) => b.rating - a.rating);
+
+    const catInfo = f.category ? (DATA.productCategories || []).find((c) => c.name === f.category) : null;
+    document.getElementById('cat-page-subtitle').textContent = `${catInfo?.subtitle ? catInfo.subtitle + ' · ' : ''}Showing ${items.length} ${items.length === 1 ? 'item' : 'items'}`;
+
+    const grid = document.getElementById('cat-page-grid');
+    if (!items.length) {
+      grid.innerHTML = `<div class="col-span-full py-16 text-center space-y-3">
+        <p class="font-serif text-[26px] text-burgundy">No exact matches</p>
+        <p class="text-[14px] text-[#666666]">Try clearing one of your filters or browse all Mat Mohol BD collections.</p>
+        <button onclick="MMApp.navigateCategory({title:'All Carpets & Mats'})" class="mm-pill-btn bg-burgundy text-peach px-6 py-3">VIEW ALL PRODUCTS</button>
+      </div>`;
+      return;
+    }
+    grid.innerHTML = items.map((p) => buildProductCard(p, true)).join('');
+  }
+
+  function navigateProduct(idOrSlug, push = true) {
+    closeSearch();
+    closeDrawer('mobile-drawer');
+    closeModal('catalog-modal');
+    closeModal('product-modal');
+
+    const p = findProductBySlugOrId(idOrSlug) || getProduct(idOrSlug);
+    if (!p) return navigateHome();
+
+    state.activeProduct = p;
+    state.selectedSizeIdx = 0;
+    state.pdpQty = 1;
+
+    const url = getProductUrl(p);
+    if (push) pushUrl(url, `${p.name} — Mat Mohol BD`);
+
+    renderProductDetailPage();
+    showPageView('product');
+    if (window.lucide) lucide.createIcons();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function selectPdpSize(idx) {
+    state.selectedSizeIdx = idx;
+    renderProductDetailPage();
+  }
+
+  function changePdpQty(delta) {
+    state.pdpQty = Math.max(1, Math.min(20, (state.pdpQty || 1) + delta));
+    renderProductDetailPage();
+  }
+
+  function renderProductDetailPage() {
+    const p = state.activeProduct;
+    if (!p) return;
+    const size = (p.sizes && p.sizes[state.selectedSizeIdx]) || { label: 'Standard', price: p.minPrice };
+    const qty = state.pdpQty || 1;
+    const lineTotal = size.price * qty;
+    const isComparing = state.compareIds.includes(p.id);
+    const catUrl = getCategoryUrl(p.category);
+    const liveShareUrl = window.location.href;
+    const freeMin = Number(state.liveSettings.free_shipping_min || 5000);
+    const dhakaFee = Number(state.liveSettings.dhaka_delivery_fee || 80);
+
+    const bcCat = document.getElementById('pdp-breadcrumb-cat');
+    bcCat.textContent = p.category;
+    bcCat.href = catUrl;
+    bcCat.onclick = (e) => { e.preventDefault(); navigateCategory({ title: p.category, category: p.category }); };
+    document.getElementById('pdp-breadcrumb-name').textContent = p.shortName || p.name;
+
+    const viewMore = document.getElementById('pdp-view-more-cat');
+    viewMore.href = catUrl;
+    viewMore.onclick = (e) => { e.preventDefault(); navigateCategory({ title: p.category, category: p.category }); };
+
+    document.getElementById('pdp-page-body').innerHTML = `
+      <!-- Left: Product Gallery -->
+      <div class="lg:col-span-6 space-y-3">
+        <div class="aspect-square rounded-2xl overflow-hidden bg-blush relative border border-[#efe7e9]">
+          <img id="pdp-page-main-img" src="${getProdImg(p)}" alt="${p.name}" class="w-full h-full object-cover" />
+          ${p.badge ? `<span class="absolute top-3 left-3 bg-rose text-white text-[12px] font-medium px-3 py-1 rounded">${p.badge}</span>` : ''}
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <button onclick="document.getElementById('pdp-page-main-img').src='${getProdImg(p)}'" class="aspect-[4/3] rounded-xl overflow-hidden border-2 border-burgundy/60 bg-blush">
+            <img src="${getProdImg(p)}" alt="Product view" class="w-full h-full object-cover" />
+          </button>
+          <button onclick="document.getElementById('pdp-page-main-img').src='${getProdRoomImg(p)}'" class="aspect-[4/3] rounded-xl overflow-hidden border border-[#e3d7da] hover:border-burgundy bg-blush">
+            <img src="${getProdRoomImg(p)}" alt="Room view" class="w-full h-full object-cover" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Purchase Options & Details -->
+      <div class="lg:col-span-6 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-rose mb-2">
+            <a href="${catUrl}" onclick="event.preventDefault(); MMApp.navigateCategory({title:'${p.category.replace(/'/g, "\\'")}', category:'${p.category.replace(/'/g, "\\'")}'});" class="font-semibold text-burgundy hover:underline">${p.category}</a>
+            <span>·</span><span>${p.style}</span>
+            <span>·</span><span>${p.room}</span>
+            <span>·</span><span class="text-forest font-medium">${p.stock > 0 ? '✓ In Stock' : 'Made to Order'}</span>
+          </div>
+
+          <h1 class="font-serif text-[30px] sm:text-[38px] leading-[1.12] text-[#111111] mb-3">${p.name}</h1>
+
+          <div class="flex items-center gap-2.5 text-[13.5px] mb-5">
+            ${renderStars(p.rating)}
+            <span class="font-semibold">${p.rating}</span>
+            <span class="text-rose">(${p.reviews} verified BD customer reviews)</span>
+          </div>
+
+          <div class="flex flex-wrap items-baseline gap-3 pb-5 mb-5 border-b border-[#f0e9eb]">
+            <span class="text-[28px] sm:text-[32px] font-semibold text-burgundy">${formatMoney(size.price)}</span>
+            ${p.compareAt ? `<span class="text-[16px] text-[#999999] line-through">${formatMoney(p.compareAt)}</span>` : ''}
+            ${p.discountLabel ? `<span class="text-[12px] font-semibold bg-peach text-burgundy px-2.5 py-0.5 rounded">${p.discountLabel}</span>` : ''}
+            <span class="ml-auto text-[12.5px] text-forest font-medium">${lineTotal >= freeMin ? '✓ Free Dhaka Delivery' : `${formatMoney(dhakaFee)} Dhaka Delivery`}</span>
+          </div>
+
+          <!-- Size Selector -->
+          <div class="mb-5">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-[13.5px] font-semibold text-[#111111]">Choose Size</span>
+              <button onclick="MMApp.openSizeGuide('sizes')" class="text-[12.5px] text-burgundy underline">Size Guide</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              ${(p.sizes || []).map((s, idx) => `
+                <button
+                  onclick="MMApp.selectPdpSize(${idx})"
+                  class="px-3.5 py-2.5 rounded-xl border text-left transition ${idx === state.selectedSizeIdx ? 'border-burgundy bg-blush text-burgundy font-semibold ring-1 ring-burgundy' : 'border-[#e0d6d9] hover:border-burgundy/60'}"
+                >
+                  <div class="text-[13px]">${s.label}</div>
+                  <div class="text-[11.5px] opacity-80">${formatMoney(s.price)}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Quantity + CTA Buttons -->
+          <div class="space-y-3 mb-6">
+            <div class="flex items-center gap-3">
+              <span class="text-[13px] font-semibold">Quantity:</span>
+              <div class="inline-flex items-center border border-[#ded4d7] rounded-full overflow-hidden bg-white">
+                <button onclick="MMApp.changePdpQty(-1)" class="w-9 h-9 flex items-center justify-center hover:bg-blush text-[16px]">−</button>
+                <span class="px-4 text-[14px] font-semibold">${qty}</span>
+                <button onclick="MMApp.changePdpQty(1)" class="w-9 h-9 flex items-center justify-center hover:bg-blush text-[16px]">+</button>
+              </div>
+              <button onclick="MMApp.toggleCompare('${p.id}'); MMApp.renderProductDetailPage();" class="ml-auto px-3.5 py-2 rounded-full border border-[#ddd3d6] text-[12px] font-medium ${isComparing ? 'bg-burgundy text-white border-burgundy' : 'text-rose hover:border-burgundy'}">
+                ${isComparing ? '✓ Comparing' : '+ Compare'}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button onclick="MMApp.addToCart('${p.id}', ${state.selectedSizeIdx}, ${qty})" class="mm-pill-btn bg-blush border border-burgundy/40 text-burgundy hover:text-peach py-3.5 px-5 text-center">
+                ADD TO BAG · ${formatMoney(lineTotal)}
+              </button>
+              <button onclick="MMApp.orderNow('${p.id}', ${state.selectedSizeIdx}, ${qty})" class="mm-pill-btn bg-burgundy text-peach py-3.5 px-5 text-center shadow-md">
+                ORDER NOW →
+              </button>
+            </div>
+
+            <a
+              href="https://api.whatsapp.com/send?phone=8801406188995&text=${encodeURIComponent(`Assalamu Alaikum Mat Mohol BD! I want to order:\nProduct: ${p.name}\nSize: ${size.label}\nQty: ${qty}\nPrice: ${formatMoney(lineTotal)}\nLink: ${liveShareUrl}`)}"
+              target="_blank"
+              rel="noopener"
+              class="flex items-center justify-center gap-2 w-full py-3 rounded-full bg-[#25D366]/12 border border-[#25D366]/45 text-[#128C7E] hover:bg-[#25D366] hover:text-white text-[13.5px] font-semibold transition"
+            >
+              <i class="fa-brands fa-whatsapp text-[18px]"></i>
+              <span>Direct WhatsApp Order · 01406-188995</span>
+            </a>
+          </div>
+
+          <!-- Specs & Trust Grid -->
+          <div class="grid grid-cols-2 gap-3 text-[13px] bg-blush/70 p-4 sm:p-5 rounded-2xl border border-[#efe7e9]">
+            <div><span class="text-rose block text-[11px] uppercase font-mono">Material</span><strong>${p.material}</strong></div>
+            <div><span class="text-rose block text-[11px] uppercase font-mono">Pile &amp; Weight</span><strong>${p.thickness} · ${p.weight}</strong></div>
+            <div><span class="text-rose block text-[11px] uppercase font-mono">Wash &amp; Care</span><strong>${p.washable ? 'Machine Washable (30°C)' : 'Vacuum & Spot Clean'}</strong></div>
+            <div><span class="text-rose block text-[11px] uppercase font-mono">Showroom &amp; Dispatch</span><strong>RH Home Center, Farmgate</strong></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Render Related Products
+    const sameCat = DATA.products.filter((x) => x.id !== p.id && x.category === p.category);
+    const others = DATA.products.filter((x) => x.id !== p.id && x.category !== p.category);
+    const related = [...sameCat, ...others].slice(0, 4);
+    document.getElementById('pdp-related-grid').innerHTML = related.map((rp) => buildProductCard(rp, true)).join('');
+  }
+
+  function handleCurrentRoute() {
+    const pathname = window.location.pathname || '/';
+    const params = new URLSearchParams(window.location.search);
+
+    if (pathname.startsWith('/product/')) {
+      const slug = pathname.slice('/product/'.length).replace(/\/+$/, '');
+      if (slug) return navigateProduct(slug, false);
+    }
+    if (pathname.startsWith('/category/')) {
+      const slug = pathname.slice('/category/'.length).replace(/\/+$/, '');
+      const cat = findCategoryBySlug(slug);
+      if (cat) return navigateCategory({ title: cat.name, category: cat.name }, false);
+      return navigateCategory({ title: 'All Carpets & Mats' }, false);
+    }
+    if (pathname === '/shop' || pathname.startsWith('/shop/')) {
+      const filter = {
+        title: params.get('sale') ? 'Outlet & Discounts' : params.get('washable') ? 'Washable Collection' : params.get('tab') === 'bestsellers' ? 'Best Sellers' : params.get('tab') === 'new' ? 'New Arrivals' : 'All Carpets & Mats',
+        tab: params.get('tab') || undefined,
+        style: params.get('style') || undefined,
+        room: params.get('room') || undefined,
+        color: params.get('color') || undefined,
+        washable: params.get('washable') === '1' || undefined,
+        sale: params.get('sale') === '1' || undefined
+      };
+      return navigateCategory(filter, false);
+    }
+    showPageView('home');
+  }
+
+  /* ---------------- Full Catalog Modal (Redirects cleanly to Dedicated Category Page) ---------------- */
+  function openCatalog(filter = {}) {
+    navigateCategory(filter, true);
   }
 
   function resetCatalogFilters() {
@@ -472,13 +836,9 @@ const MMApp = (() => {
     grid.innerHTML = items.map((p) => buildProductCard(p, true)).join('');
   }
 
-  /* ---------------- Product Quick-View Modal ---------------- */
+  /* ---------------- Product Quick-View (Routes directly to Dedicated /product/:slug Page) ---------------- */
   function openProductModal(id) {
-    const p = getProduct(id);
-    state.activeProduct = p;
-    state.selectedSizeIdx = Math.min(2, p.sizes.length - 1);
-    renderProductModalBody();
-    openModal('product-modal');
+    navigateProduct(id, true);
   }
 
   function selectProductSize(idx) {
@@ -576,35 +936,13 @@ const MMApp = (() => {
   }
 
   /* ---------------- Shopping Bag Engine ---------------- */
-  function orderNow(productId, sizeIdx = 0) {
-    const p = getProduct(productId);
-    const sz = p.sizes[sizeIdx] || p.sizes[0];
-    const key = `${p.id}__${sz.label}`;
-    const existing = state.cart.find((i) => i.key === key);
-    if (!existing) {
-      state.cart.push({
-        key,
-        productId: p.id,
-        name: p.shortName,
-        size: sz.label,
-        priceBdt: sz.price,
-        imageKey: getProdImg(p),
-        qty: 1
-      });
-    }
-    saveState();
-    renderCart();
-    closeModal('product-modal');
-    openCheckoutModal();
-  }
-
-  function addToCart(productId, sizeIdx = 1) {
+  function orderNow(productId, sizeIdx = 0, qty = 1) {
     const p = getProduct(productId);
     const sz = p.sizes[sizeIdx] || p.sizes[0];
     const key = `${p.id}__${sz.label}`;
     const existing = state.cart.find((i) => i.key === key);
     if (existing) {
-      existing.qty += 1;
+      existing.qty = Math.max(existing.qty, qty);
     } else {
       state.cart.push({
         key,
@@ -613,7 +951,31 @@ const MMApp = (() => {
         size: sz.label,
         priceBdt: sz.price,
         imageKey: getProdImg(p),
-        qty: 1
+        qty
+      });
+    }
+    saveState();
+    renderCart();
+    closeModal('product-modal');
+    openCheckoutModal();
+  }
+
+  function addToCart(productId, sizeIdx = 1, qty = 1) {
+    const p = getProduct(productId);
+    const sz = p.sizes[sizeIdx] || p.sizes[0];
+    const key = `${p.id}__${sz.label}`;
+    const existing = state.cart.find((i) => i.key === key);
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      state.cart.push({
+        key,
+        productId: p.id,
+        name: p.shortName,
+        size: sz.label,
+        priceBdt: sz.price,
+        imageKey: getProdImg(p),
+        qty
       });
     }
     saveState();
@@ -871,6 +1233,8 @@ const MMApp = (() => {
     renderFeaturedAndCollections();
     renderMegaMenus();
     renderCart();
+    if (state.currentView === 'category') renderCategoryPageGrid();
+    if (state.currentView === 'product') renderProductDetailPage();
   }
 
   /* ---------------- Info / Size Guide / Account / Checkout Modals ---------------- */
@@ -1173,10 +1537,16 @@ const MMApp = (() => {
     document.getElementById('currency-btn').addEventListener('click', openCurrencyModal);
     document.getElementById('account-btn').addEventListener('click', openAccountModal);
 
-    // Catalog filters
+    // Catalog filters (modal + dedicated Category Page)
     ['filter-category', 'filter-style', 'filter-room', 'filter-color', 'filter-washable', 'filter-sort'].forEach((id) => {
-      document.getElementById(id).addEventListener('change', renderCatalogGrid);
+      document.getElementById(id)?.addEventListener('change', renderCatalogGrid);
     });
+    ['cp-filter-style', 'cp-filter-room', 'cp-filter-color', 'cp-filter-washable', 'cp-filter-sort'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', renderCategoryPageGrid);
+    });
+
+    // Browser Back/Forward URL routing
+    window.addEventListener('popstate', handleCurrentRoute);
 
     // VIP form
     document.getElementById('vip-form').addEventListener('submit', (e) => {
@@ -1309,7 +1679,10 @@ const MMApp = (() => {
       lucide.createIcons();
     }
 
-    // Live Sync from Python SQLite Backend (/api/storefront)
+    // Handle initial URL (/ , /category/:slug , /product/:slug , /shop)
+    handleCurrentRoute();
+
+    // Live Sync from Backend (/api/storefront)
     syncFromBackend();
   }
 
@@ -1364,6 +1737,10 @@ const MMApp = (() => {
       renderProductCarousel();
       renderMegaMenus();
       renderCart();
+      // Re-render active dedicated page view with fresh live Supabase data
+      if (state.currentView === 'category' || state.currentView === 'product') {
+        handleCurrentRoute();
+      }
     } catch {
       // Offline / static file fallback silently uses data.js
     }
@@ -1374,6 +1751,14 @@ const MMApp = (() => {
   return {
     goHero,
     scrollTrack,
+    navigateHome,
+    navigateCategory,
+    navigateProduct,
+    selectPdpSize,
+    changePdpQty,
+    renderProductDetailPage,
+    resetCategoryPageFilters,
+    copyCurrentUrl,
     openCatalog,
     resetCatalogFilters,
     openProductModal,
