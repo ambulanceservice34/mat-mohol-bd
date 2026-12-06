@@ -1,0 +1,9 @@
+{
+  "name": "mat-mohol-bd",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Mat Mohol BD — Luxury Carpets & Mats E-Commerce Storefront + WordPress-Style Admin Backend (Vercel + Supabase)",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

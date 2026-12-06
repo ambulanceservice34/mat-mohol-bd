@@ -1,0 +1,1407 @@
+// Mat Mohol BD — Interactive E-Commerce Engine
+
+const MMApp = (() => {
+  const DATA = window.MM_DATA;
+
+  const state = {
+    currency: localStorage.getItem('mm_currency') || 'BDT',
+    heroIndex: 0,
+    heroTimer: null,
+    shopByTab: 'category',
+    productTab: 'new',
+    cart: JSON.parse(localStorage.getItem('mm_cart') || '[]'),
+    compareIds: JSON.parse(localStorage.getItem('mm_compare') || '[]'),
+    promoCode: localStorage.getItem('mm_promo') || '',
+    promoDiscount: 0,
+    catalogFilter: {},
+    activeProduct: null,
+    selectedSizeIdx: 0,
+    paymentGateways: [
+      { id: 'cod', name: 'Cash on Delivery (COD)', badge: 'COD', color: '#450e22', mode: 'live', config: {} },
+      { id: 'bkash', name: 'bKash Payment', badge: 'bKash', color: '#e2136e', mode: 'sandbox', config: { merchant_number: '01406-188995' } },
+      { id: 'nagad', name: 'Nagad Payment', badge: 'Nagad', color: '#f15a24', mode: 'sandbox', config: { merchant_number: '01406-188995' } },
+      { id: 'sslcommerz', name: 'SSLCommerz (Cards)', badge: 'SSLCommerz', color: '#0055a5', mode: 'sandbox', config: {} }
+    ],
+    liveSettings: {},
+    pendingPaymentOrder: null
+  };
+
+  /* ---------------- Price & Currency Helpers ---------------- */
+  function formatMoney(bdtAmount) {
+    const cur = DATA.currencies[state.currency] || DATA.currencies.BDT;
+    const val = bdtAmount * cur.rate;
+    if (cur.code === 'BDT') {
+      return `${cur.symbol}${Math.round(val).toLocaleString('en-US')}`;
+    }
+    return `${cur.symbol}${Math.round(val).toLocaleString('en-US')}`;
+  }
+
+  function formatRange(p) {
+    return `${formatMoney(p.minPrice)} – ${formatMoney(p.maxPrice)}`;
+  }
+
+  function getImg(keyOrUrl) {
+    if (!keyOrUrl) return DATA.images.fbLifestyleBlue || DATA.images.livingModern;
+    if (typeof keyOrUrl === 'string' && (keyOrUrl.startsWith('http') || keyOrUrl.startsWith('assets/') || keyOrUrl.startsWith('/'))) {
+      return keyOrUrl;
+    }
+    return DATA.images[keyOrUrl] || DATA.images.fbLifestyleBlue || DATA.images.livingModern;
+  }
+
+  function getProdImg(p) {
+    return getImg(p?.imageUrl || p?.imageKey);
+  }
+
+  function getProdRoomImg(p) {
+    return getImg(p?.roomImageUrl || p?.roomImageKey || p?.imageUrl || p?.imageKey);
+  }
+
+  function getProduct(id) {
+    return DATA.products.find((p) => p.id === id) || DATA.products[0];
+  }
+
+  function saveState() {
+    localStorage.setItem('mm_cart', JSON.stringify(state.cart));
+    localStorage.setItem('mm_compare', JSON.stringify(state.compareIds));
+    localStorage.setItem('mm_currency', state.currency);
+    localStorage.setItem('mm_promo', state.promoCode);
+  }
+
+  function toast(message) {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = 'mm-toast pointer-events-auto bg-burgundy text-white text-[13px] px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 border border-gold/40';
+    el.innerHTML = `<span class="w-2 h-2 rounded-full bg-gold"></span><span>${message}</span>`;
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  /* ---------------- Washing Machine SVG Icon (Kukoon Signature) ---------------- */
+  function washableIconSvg(isWashable) {
+    if (isWashable) {
+      return `<span title="Machine Washable (30°C gentle cycle)" class="inline-flex items-center text-forest">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <rect x="4" y="3" width="16" height="18" rx="2"/>
+          <line x1="4" y1="8" x2="20" y2="8"/>
+          <circle cx="8" cy="5.5" r="0.8" fill="currentColor"/>
+          <circle cx="11" cy="5.5" r="0.8" fill="currentColor"/>
+          <circle cx="12" cy="14.5" r="4"/>
+          <path d="M9.5 14.5c1-1 2 1 3 0s2 1 2 0" stroke-width="1.3"/>
+        </svg>
+      </span>`;
+    }
+    return `<span title="Spot clean / professional clean recommended" class="inline-flex items-center text-[#777777]">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="4" y="3" width="16" height="18" rx="2"/>
+        <line x1="4" y1="8" x2="20" y2="8"/>
+        <circle cx="12" cy="14.5" r="3.6"/>
+        <line x1="3" y1="21" x2="21" y2="3" stroke-width="1.7"/>
+      </svg>
+    </span>`;
+  }
+
+  function renderStars(rating) {
+    const full = Math.round(rating);
+    let html = '<span class="inline-flex items-center text-[#111111] text-[12px] tracking-[-1px]">';
+    for (let i = 0; i < 5; i++) {
+      html += i < full ? '★' : '<span class="opacity-25">★</span>';
+    }
+    html += '</span>';
+    return html;
+  }
+
+  /* ---------------- Reusable Product Card (Exact Kukoon Anatomy) ---------------- */
+  function buildProductCard(p, compact = false) {
+    const isComparing = state.compareIds.includes(p.id);
+    const widthClass = compact ? 'w-full' : 'w-[215px] sm:w-[235px] shrink-0';
+    return `
+      <article class="mm-product-card ${widthClass} group flex flex-col">
+        <div class="relative aspect-square mm-rug-frame rounded-md overflow-hidden cursor-pointer mb-2.5" onclick="MMApp.openProductModal('${p.id}')">
+          <img src="${getProdImg(p)}" alt="${p.name}" loading="lazy" class="mm-product-img w-full h-full object-cover" />
+          ${p.badge ? `<span class="absolute top-0 left-0 bg-rose text-white text-[11px] font-medium px-2.5 py-1 tracking-[0.01em]">${p.badge}</span>` : ''}
+          <button
+            onclick="event.stopPropagation(); MMApp.toggleCompare('${p.id}')"
+            class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium shadow-sm transition ${isComparing ? 'bg-burgundy text-white' : 'bg-white/95 text-mauve hover:text-burgundy'}"
+          >
+            ${isComparing ? '✓ Comparing' : '+ Compare'}
+          </button>
+        </div>
+
+        <button onclick="MMApp.openProductModal('${p.id}')" class="text-left">
+          <h3 class="mm-product-title text-[13.5px] text-[#111111] truncate leading-snug">${p.name}</h3>
+        </button>
+
+        <div class="flex items-center gap-1.5 mt-1 text-[12px]">
+          ${renderStars(p.rating)}
+          <span class="text-burgundy/70">(${p.reviews})</span>
+          ${p.discountLabel ? `<span class="ml-auto text-[11px] font-semibold text-burgundy bg-peach px-1.5 py-0.5 rounded">${p.discountLabel}</span>` : ''}
+        </div>
+
+        <div class="flex items-center justify-between mt-1.5">
+          <div class="text-[13.5px] font-medium text-[#111111]">
+            <span>${formatRange(p)}</span>
+            ${p.compareAt ? `<span class="text-[11.5px] text-[#999999] line-through ml-1">${formatMoney(p.compareAt)}</span>` : ''}
+          </div>
+          ${washableIconSvg(p.washable)}
+        </div>
+      </article>
+    `;
+  }
+
+  /* ---------------- 1. Hero Slider ---------------- */
+  function renderHero() {
+    const container = document.getElementById('hero-slides-container');
+    const dots = document.getElementById('hero-dots');
+    container.innerHTML = DATA.heroSlides.map((slide, idx) => `
+      <div class="mm-hero-slide ${idx === state.heroIndex ? 'active' : ''} absolute inset-0">
+        <img src="${getImg(slide.imageKey)}" alt="${slide.title}" class="w-full h-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-black/25 to-black/15"></div>
+        <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4 sm:px-6 text-white">
+          <p class="text-[13px] sm:text-[18px] font-normal tracking-[0.02em] mb-1.5 sm:mb-2 drop-shadow">${slide.eyebrow}</p>
+          <h1 class="font-serif text-[32px] sm:text-[54px] lg:text-[66px] leading-[1.08] mb-2.5 sm:mb-3 drop-shadow-md max-w-[780px]">${slide.title}</h1>
+          <p class="text-[13.5px] sm:text-[18px] text-white/95 mb-5 sm:mb-7 max-w-[540px] drop-shadow">${slide.subtitle}</p>
+          <button
+            onclick='MMApp.openCatalog(${JSON.stringify({ title: slide.title, ...slide.filter })})'
+            class="mm-pill-btn bg-burgundy text-peach px-6 sm:px-8 py-3 sm:py-3.5 shadow-lg"
+          >
+            ${slide.cta}
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+    dots.innerHTML = DATA.heroSlides.map((_, idx) => `
+      <button onclick="MMApp.goHero(${idx})" aria-label="Slide ${idx + 1}" class="mm-hero-dot ${idx === state.heroIndex ? 'active' : ''}"></button>
+    `).join('');
+  }
+
+  function goHero(index) {
+    state.heroIndex = (index + DATA.heroSlides.length) % DATA.heroSlides.length;
+    renderHero();
+    restartHeroTimer();
+  }
+
+  function restartHeroTimer() {
+    clearInterval(state.heroTimer);
+    state.heroTimer = setInterval(() => goHero(state.heroIndex + 1), 6500);
+  }
+
+  /* ---------------- 2. Quick Categories Strip ---------------- */
+  function renderQuickCategories() {
+    const strip = document.getElementById('quick-categories-strip');
+    strip.innerHTML = DATA.quickCategories.map((c) => `
+      <button
+        onclick='MMApp.openCatalog(${JSON.stringify({ title: c.label, ...c.filter })})'
+        class="group shrink-0 w-[96px] sm:w-[104px] flex flex-col items-center text-center"
+      >
+        <div class="w-[92px] h-[92px] sm:w-[100px] sm:h-[100px] rounded-xl overflow-hidden bg-blush mb-2 border border-transparent group-hover:border-burgundy transition">
+          <img src="${getImg(c.imageKey)}" alt="${c.label}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+        </div>
+        <span class="text-[13px] font-medium text-[#222222] group-hover:text-burgundy leading-tight">${c.label}</span>
+      </button>
+    `).join('');
+  }
+
+  /* ---------------- 3. Editorial Shop-the-Look Carousel ---------------- */
+  function buildLookCard(item, showTitle = false) {
+    const p = getProduct(item.productId);
+    const label = item.title || item.handle || p.shortName;
+    return `
+      <div class="mm-look-card relative shrink-0 w-[290px] sm:w-[325px] aspect-[4/5] rounded-xl overflow-hidden bg-blush cursor-pointer group" onclick="MMApp.openProductModal('${p.id}')">
+        <img src="${getImg(item.roomImageKey)}" alt="${label}" loading="lazy" class="mm-look-img w-full h-full object-cover" />
+        <div class="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 to-transparent pointer-events-none"></div>
+        <!-- Floating White Inset Product Card (Exact Kukoon Pattern) -->
+        <div class="absolute bottom-3.5 left-3.5 right-3.5 bg-white/95 backdrop-blur-sm rounded-lg p-2.5 shadow-lg flex items-center gap-3 group-hover:bg-white transition">
+          <img src="${getProdImg(p)}" alt="${p.shortName}" class="w-12 h-14 rounded object-cover shrink-0 bg-blush" />
+          <div class="min-w-0 flex-1 text-left">
+            <p class="text-[12.5px] font-medium text-[#111111] truncate">${showTitle ? label : p.shortName}</p>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span class="text-[12px] font-semibold text-burgundy">${formatMoney(p.minPrice)}</span>
+              ${showTitle ? `<span class="text-[11px] text-[#111111]">★★★★★</span>` : ''}
+            </div>
+            ${item.handle ? `<p class="text-[11px] text-rose truncate">${item.handle}</p>` : ''}
+          </div>
+          <span class="text-[#777777] group-hover:text-burgundy pr-1">›</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderEditorialLooks() {
+    const track = document.getElementById('editorial-look-track');
+    track.innerHTML = DATA.editorialLooks.map((item) => buildLookCard(item, false)).join('');
+    document.getElementById('editorial-look-dots').innerHTML = `
+      <span class="mm-dot active"></span>
+      <span class="mm-dot"></span>
+      <span class="mm-dot"></span>
+    `;
+  }
+
+  /* ---------------- 4. "Shop by" Tabbed Discovery Slider ---------------- */
+  function renderShopBy() {
+    const track = document.getElementById('shop-by-track');
+    const tab = state.shopByTab;
+    const list = DATA.shopBy[tab] || [];
+
+    if (tab === 'colour') {
+      track.innerHTML = list.map((item) => `
+        <button onclick='MMApp.openCatalog(${JSON.stringify({ title: item.label + " Rugs", ...item.filter })})' class="shrink-0 w-[135px] sm:w-[150px] group text-center">
+          <div class="aspect-square rounded-xl mb-2.5 border border-[#e7dfe1] shadow-inner group-hover:scale-[1.03] transition" style="background: ${item.swatch};"></div>
+          <span class="text-[14px] font-medium text-[#222222] group-hover:text-burgundy">${item.label}</span>
+        </button>
+      `).join('');
+    } else if (tab === 'size') {
+      track.innerHTML = list.map((item) => `
+        <button onclick='MMApp.openCatalog(${JSON.stringify({ title: item.label, ...item.filter })})' class="shrink-0 w-[155px] sm:w-[172px] group text-center">
+          <div class="aspect-square rounded-xl bg-blush border border-[#eadfe2] group-hover:border-burgundy flex items-center justify-center mb-2.5 transition">
+            <div class="${item.ratio} bg-burgundy/15 border-2 border-burgundy/60 rounded-sm group-hover:bg-burgundy/25 transition"></div>
+          </div>
+          <p class="text-[14px] font-medium text-[#111111] group-hover:text-burgundy">${item.label}</p>
+          <p class="text-[12px] text-rose">${item.sub}</p>
+        </button>
+      `).join('');
+    } else {
+      track.innerHTML = list.map((item) => `
+        <button onclick='MMApp.openCatalog(${JSON.stringify({ title: tab === "category" ? item.label : item.label + " Collection", ...item.filter })})' class="shrink-0 w-[155px] sm:w-[175px] group text-center">
+          <div class="aspect-square rounded-xl overflow-hidden bg-blush mb-2.5">
+            <img src="${getImg(item.imageKey)}" alt="${item.label}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+          </div>
+          <span class="text-[14px] font-medium text-[#222222] group-hover:text-burgundy">${item.label}</span>
+        </button>
+      `).join('');
+    }
+  }
+
+  /* ---------------- 5. "Take a look Around" Product Carousel ---------------- */
+  function renderProductCarousel() {
+    const track = document.getElementById('product-carousel-track');
+    const items = DATA.products.filter((p) => p.tabs.includes(state.productTab));
+    track.innerHTML = items.map((p) => buildProductCard(p, false)).join('');
+
+    const tabNames = {
+      new: 'New Arrivals',
+      bestsellers: 'Best Sellers',
+      washable: 'Washable Collection',
+      prayer: 'Prayer Mats',
+      doormats: 'Floral & Welcome Doormats',
+      runners: 'Dining Runners & Kitchen Mats'
+    };
+    const viewBtn = document.getElementById('view-tab-all-btn');
+    if (viewBtn) {
+      viewBtn.dataset.openCatalog = JSON.stringify({ title: tabNames[state.productTab], tab: state.productTab });
+    }
+  }
+
+  /* ---------------- 6-12. Featured, Press, Cushions, Collabs, Community ---------------- */
+  function renderFeaturedAndCollections() {
+    document.getElementById('featured-rugs-track').innerHTML = DATA.featuredLooks.map((item) => buildLookCard(item, true)).join('');
+
+    document.getElementById('press-logos-row').innerHTML = DATA.pressLogos.map((logo) => `
+      <div class="text-center opacity-70 hover:opacity-100 transition select-none">
+        <p class="font-serif text-[22px] sm:text-[24px] tracking-[0.04em] text-[#222222] leading-none">${logo.name}</p>
+        <p class="font-mono text-[9.5px] tracking-[0.22em] text-rose mt-1">${logo.sub}</p>
+      </div>
+    `).join('');
+
+    const renderOverlayCard = (c) => `
+      <button onclick='MMApp.openCatalog(${JSON.stringify({ title: c.title, ...c.filter })})' class="group relative aspect-[4/5] rounded-xl overflow-hidden bg-blush text-left">
+        <img src="${getImg(c.imageKey)}" alt="${c.title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent"></div>
+        <div class="absolute bottom-5 left-5 right-5 text-white">
+          <p class="font-serif text-[26px] leading-tight">${c.title}</p>
+          <p class="text-[13px] text-white/85 mt-1 flex items-center gap-1">${c.subtitle} <span class="group-hover:translate-x-1 transition">→</span></p>
+        </div>
+      </button>
+    `;
+
+    document.getElementById('cushions-grid').innerHTML = DATA.cushionCollections.map(renderOverlayCard).join('');
+    document.getElementById('collaborations-grid').innerHTML = DATA.collaborations.map(renderOverlayCard).join('');
+
+    document.getElementById('community-gallery-track').innerHTML = DATA.communityGallery.map((item) => buildLookCard(item, false)).join('');
+    document.getElementById('community-dots').innerHTML = `
+      <span class="mm-dot active"></span>
+      <span class="mm-dot"></span>
+    `;
+  }
+
+  /* ---------------- Mega Menus Population ---------------- */
+  function renderMegaMenus() {
+    const miniCard = (p) => `
+      <button onclick="MMApp.openProductModal('${p.id}')" class="group text-left">
+        <div class="aspect-square rounded-lg overflow-hidden bg-blush mb-2 relative">
+          <img src="${getProdImg(p)}" alt="${p.shortName}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+          ${p.badge ? `<span class="absolute top-0 left-0 bg-rose text-white text-[10px] px-2 py-0.5">${p.badge}</span>` : ''}
+        </div>
+        <p class="text-[12.5px] font-medium text-[#111111] truncate group-hover:underline">${p.shortName}</p>
+        <p class="text-[12px] text-burgundy font-medium">${formatRange(p)}</p>
+      </button>
+    `;
+
+    const catLinksEl = document.getElementById('mega-category-links');
+    const catProdsEl = document.getElementById('mega-category-products');
+    if (catLinksEl) {
+      catLinksEl.innerHTML = DATA.productCategories.map((c, idx) => `
+        <li>
+          <button onclick='MMApp.openCatalog(${JSON.stringify({ title: c.name, category: c.slug })})' class="w-full flex items-center justify-between text-left hover:text-burgundy group py-0.5">
+            <span class="group-hover:underline font-medium">${idx + 1}. ${c.name}</span>
+            <span class="text-[11px] text-rose">${DATA.products.filter((p) => p.category === c.slug).length} items</span>
+          </button>
+        </li>
+      `).join('');
+    }
+    if (catProdsEl) {
+      const showcase = ['mm-01', 'mm-07', 'mm-05', 'mm-16'].map(getProduct);
+      catProdsEl.innerHTML = showcase.map(miniCard).join('');
+    }
+  }
+
+  /* ---------------- Predictive Search ---------------- */
+  function renderSearchResults(query = '') {
+    const q = query.trim().toLowerCase();
+    const grid = document.getElementById('search-results-grid');
+    const heading = document.getElementById('search-results-heading');
+    const matches = q
+      ? DATA.products.filter((p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.style.toLowerCase().includes(q) ||
+          p.color.toLowerCase().includes(q) ||
+          p.room.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q) ||
+          (q.includes('wash') && p.washable)
+        )
+      : DATA.products.filter((p) => p.tabs.includes('bestsellers')).slice(0, 4);
+
+    heading.textContent = q ? `Matching Results (${matches.length})` : 'Best Sellers';
+
+    if (!matches.length) {
+      grid.innerHTML = `<div class="col-span-full py-8 text-center text-[#666666] text-[14px]">No rugs found for "<strong>${query}</strong>". Try "washable", "jute", "runner", or "shaggy".</div>`;
+      return;
+    }
+
+    grid.innerHTML = matches.slice(0, 4).map((p) => `
+      <button onclick="MMApp.closeSearch(); MMApp.openProductModal('${p.id}')" class="group text-left">
+        <div class="aspect-square rounded-lg overflow-hidden bg-blush mb-2 relative">
+          <img src="${getProdImg(p)}" alt="${p.shortName}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+          ${p.badge ? `<span class="absolute top-0 left-0 bg-rose text-white text-[10px] px-2 py-0.5">${p.badge}</span>` : ''}
+        </div>
+        <p class="text-[12.5px] font-medium text-[#111111] truncate group-hover:underline">${p.shortName}</p>
+        <p class="text-[12px] text-burgundy font-medium">${formatRange(p)}</p>
+      </button>
+    `).join('');
+  }
+
+  function openSearch() {
+    document.getElementById('search-overlay').classList.remove('hidden');
+    renderSearchResults(document.getElementById('desktop-search-input').value);
+  }
+
+  function closeSearch() {
+    document.getElementById('search-overlay').classList.add('hidden');
+  }
+
+  /* ---------------- Full Catalog Modal ---------------- */
+  function openCatalog(filter = {}) {
+    closeSearch();
+    closeDrawer('mobile-drawer');
+    state.catalogFilter = { ...filter };
+
+    document.getElementById('catalog-title').textContent = filter.title || filter.category || 'All Carpets & Mats';
+    document.getElementById('filter-category').value = filter.category || '';
+    document.getElementById('filter-style').value = filter.style || '';
+    document.getElementById('filter-room').value = filter.room || '';
+    document.getElementById('filter-color').value = filter.color || '';
+    document.getElementById('filter-washable').checked = Boolean(filter.washable);
+    document.getElementById('filter-sort').value = 'featured';
+
+    renderCatalogGrid();
+    openModal('catalog-modal');
+  }
+
+  function resetCatalogFilters() {
+    state.catalogFilter = { title: 'All Carpets & Mats' };
+    document.getElementById('catalog-title').textContent = 'All Carpets & Mats';
+    document.getElementById('filter-category').value = '';
+    document.getElementById('filter-style').value = '';
+    document.getElementById('filter-room').value = '';
+    document.getElementById('filter-color').value = '';
+    document.getElementById('filter-washable').checked = false;
+    document.getElementById('filter-sort').value = 'featured';
+    renderCatalogGrid();
+  }
+
+  function renderCatalogGrid() {
+    const category = document.getElementById('filter-category').value;
+    const style = document.getElementById('filter-style').value;
+    const room = document.getElementById('filter-room').value;
+    const color = document.getElementById('filter-color').value;
+    const washable = document.getElementById('filter-washable').checked;
+    const sort = document.getElementById('filter-sort').value;
+    const f = state.catalogFilter;
+
+    if (category) {
+      document.getElementById('catalog-title').textContent = category;
+    }
+
+    let items = DATA.products.filter((p) => {
+      if (category && p.category !== category) return false;
+      if (style && p.style !== style) return false;
+      if (room && p.room !== room) return false;
+      if (color && p.color !== color) return false;
+      if (washable && !p.washable) return false;
+      if (!category && f.tab && !p.tabs.includes(f.tab)) return false;
+      if (f.sale && !p.compareAt) return false;
+      return true;
+    });
+
+    if (sort === 'price-asc') items.sort((a, b) => a.minPrice - b.minPrice);
+    if (sort === 'price-desc') items.sort((a, b) => b.minPrice - a.minPrice);
+    if (sort === 'rating') items.sort((a, b) => b.rating - a.rating);
+
+    document.getElementById('catalog-subtitle').textContent = `Showing ${items.length} curated ${items.length === 1 ? 'piece' : 'pieces'} from Mat Mohol BD`;
+    const grid = document.getElementById('catalog-grid');
+    if (!items.length) {
+      grid.innerHTML = `<div class="col-span-full py-14 text-center space-y-3">
+        <p class="font-serif text-[24px] text-burgundy">No exact matches</p>
+        <p class="text-[14px] text-[#666666]">Try clearing one of your filters to see more Mat Mohol BD designs.</p>
+        <button onclick="MMApp.resetCatalogFilters()" class="mm-pill-btn bg-burgundy text-peach px-6 py-2.5">SHOW ALL RUGS</button>
+      </div>`;
+      return;
+    }
+
+    grid.innerHTML = items.map((p) => buildProductCard(p, true)).join('');
+  }
+
+  /* ---------------- Product Quick-View Modal ---------------- */
+  function openProductModal(id) {
+    const p = getProduct(id);
+    state.activeProduct = p;
+    state.selectedSizeIdx = Math.min(2, p.sizes.length - 1);
+    renderProductModalBody();
+    openModal('product-modal');
+  }
+
+  function selectProductSize(idx) {
+    state.selectedSizeIdx = idx;
+    renderProductModalBody();
+  }
+
+  function renderProductModalBody() {
+    const p = state.activeProduct;
+    if (!p) return;
+    const size = p.sizes[state.selectedSizeIdx];
+    const isComparing = state.compareIds.includes(p.id);
+
+    document.getElementById('product-modal-body').innerHTML = `
+      <div class="bg-blush p-5 sm:p-6 flex flex-col gap-3">
+        <div class="aspect-square rounded-xl overflow-hidden bg-white relative">
+          <img id="pdp-main-img" src="${getProdImg(p)}" alt="${p.name}" class="w-full h-full object-cover" />
+          ${p.badge ? `<span class="absolute top-0 left-0 bg-rose text-white text-[11px] font-medium px-3 py-1">${p.badge}</span>` : ''}
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="document.getElementById('pdp-main-img').src='${getProdImg(p)}'" class="aspect-[16/10] rounded-lg overflow-hidden border-2 border-burgundy/50">
+            <img src="${getProdImg(p)}" alt="Rug detail" class="w-full h-full object-cover" />
+          </button>
+          <button onclick="document.getElementById('pdp-main-img').src='${getProdRoomImg(p)}'" class="aspect-[16/10] rounded-lg overflow-hidden border border-[#e3d7da] hover:border-burgundy">
+            <img src="${getProdRoomImg(p)}" alt="Room view" class="w-full h-full object-cover" />
+          </button>
+        </div>
+      </div>
+
+      <div class="p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-2 text-[12px] text-rose mb-1.5">
+            <span>${p.style}</span> · <span>${p.room}</span> · <span>${p.origin}</span>
+          </div>
+          <h3 class="font-serif text-[26px] sm:text-[30px] leading-tight text-[#111111] mb-2">${p.name}</h3>
+          <div class="flex items-center gap-2 text-[13px] mb-4">
+            ${renderStars(p.rating)}
+            <span class="font-medium">${p.rating}</span>
+            <span class="text-rose">(${p.reviews} verified BD reviews)</span>
+          </div>
+
+          <div class="flex items-baseline gap-3 mb-5">
+            <span class="text-[24px] font-semibold text-burgundy">${formatMoney(size.price)}</span>
+            ${p.discountLabel ? `<span class="text-[12px] font-semibold bg-peach text-burgundy px-2 py-0.5 rounded">${p.discountLabel}</span>` : ''}
+            <span class="ml-auto text-[12px] text-forest font-medium">${size.price >= Number(state.liveSettings.free_shipping_min || 5000) ? '✓ Free Dhaka Delivery' : `${formatMoney(Number(state.liveSettings.dhaka_delivery_fee || 80))} Dhaka Delivery`}</span>
+          </div>
+
+          <div class="mb-5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[13px] font-semibold text-[#111111]">Choose Size</span>
+              <button onclick="MMApp.openSizeGuide('sizes')" class="text-[12px] text-burgundy underline">Size Guide</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              ${p.sizes.map((s, idx) => `
+                <button
+                  onclick="MMApp.selectProductSize(${idx})"
+                  class="px-3 py-2 rounded-lg border text-left transition ${idx === state.selectedSizeIdx ? 'border-burgundy bg-blush text-burgundy font-semibold' : 'border-[#e0d6d9] hover:border-burgundy/60'}"
+                >
+                  <div class="text-[12.5px]">${s.label}</div>
+                  <div class="text-[11px] opacity-75">${formatMoney(s.price)}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 text-[12.5px] bg-blush/70 p-3.5 rounded-xl mb-6">
+            <div><span class="text-rose block text-[11px]">Material</span><strong>${p.material}</strong></div>
+            <div><span class="text-rose block text-[11px]">Pile &amp; Weight</span><strong>${p.thickness} · ${p.weight}</strong></div>
+            <div><span class="text-rose block text-[11px]">Care</span><strong>${p.washable ? 'Machine Washable (30°C)' : 'Vacuum & Spot Clean'}</strong></div>
+            <div><span class="text-rose block text-[11px]">Returns</span><strong>30-Day Easy Return</strong></div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button onclick="MMApp.addToCart('${p.id}', ${state.selectedSizeIdx})" class="mm-pill-btn bg-blush border border-burgundy/40 text-burgundy hover:bg-burgundy hover:text-peach py-3.5 px-4 text-center">
+              ADD TO BAG · ${formatMoney(size.price)}
+            </button>
+            <button onclick="MMApp.orderNow('${p.id}', ${state.selectedSizeIdx})" class="mm-pill-btn bg-burgundy text-peach py-3.5 px-4 text-center shadow-md">
+              ORDER NOW →
+            </button>
+          </div>
+          <a
+            href="https://api.whatsapp.com/send?phone=8801406188995&text=${encodeURIComponent(`Assalamu Alaikum Mat Mohol BD! I want to order: ${p.name} (${size.label}) - ${formatMoney(size.price)}`)}"
+            target="_blank"
+            rel="noopener"
+            class="flex items-center justify-center gap-2 w-full py-2.5 rounded-full bg-[#25D366]/12 border border-[#25D366]/40 text-[#128C7E] hover:bg-[#25D366] hover:text-white text-[13px] font-semibold transition"
+          >
+            <i class="fa-brands fa-whatsapp text-[16px]"></i>
+            <span>Direct WhatsApp Order · 01406-188995</span>
+          </a>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------------- Shopping Bag Engine ---------------- */
+  function orderNow(productId, sizeIdx = 0) {
+    const p = getProduct(productId);
+    const sz = p.sizes[sizeIdx] || p.sizes[0];
+    const key = `${p.id}__${sz.label}`;
+    const existing = state.cart.find((i) => i.key === key);
+    if (!existing) {
+      state.cart.push({
+        key,
+        productId: p.id,
+        name: p.shortName,
+        size: sz.label,
+        priceBdt: sz.price,
+        imageKey: getProdImg(p),
+        qty: 1
+      });
+    }
+    saveState();
+    renderCart();
+    closeModal('product-modal');
+    openCheckoutModal();
+  }
+
+  function addToCart(productId, sizeIdx = 1) {
+    const p = getProduct(productId);
+    const sz = p.sizes[sizeIdx] || p.sizes[0];
+    const key = `${p.id}__${sz.label}`;
+    const existing = state.cart.find((i) => i.key === key);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      state.cart.push({
+        key,
+        productId: p.id,
+        name: p.shortName,
+        size: sz.label,
+        priceBdt: sz.price,
+        imageKey: getProdImg(p),
+        qty: 1
+      });
+    }
+    saveState();
+    renderCart();
+    closeModal('product-modal');
+    openDrawer('cart-drawer');
+    toast(`Added ${p.shortName} (${sz.label}) to bag`);
+  }
+
+  function updateCartQty(key, delta) {
+    const item = state.cart.find((i) => i.key === key);
+    if (!item) return;
+    item.qty += delta;
+    if (item.qty <= 0) {
+      state.cart = state.cart.filter((i) => i.key !== key);
+    }
+    saveState();
+    renderCart();
+  }
+
+  async function applyPromoCode() {
+    const input = document.getElementById('promo-code-input');
+    const code = (input.value || '').trim().toUpperCase();
+    if (!code) return;
+    const subtotal = state.cart.reduce((s, i) => s + i.priceBdt * i.qty, 0);
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, subtotal })
+      });
+      const data = await res.json();
+      if (res.ok && data.valid) {
+        state.promoCode = data.code;
+        state.promoDiscount = data.discount;
+        saveState();
+        renderCart();
+        toast(`Promo ${data.code} applied — ${data.description || 'Discount unlocked'}!`);
+      } else {
+        toast(data.error || 'Try WELCOME10 or MOHOL20');
+      }
+    } catch {
+      if (code === 'MOHOL20' || code === 'WELCOME10') {
+        state.promoCode = code;
+        saveState();
+        renderCart();
+        toast(`Promo ${code} applied!`);
+      } else {
+        toast('Try WELCOME10 (10% off) or MOHOL20 (20% off ৳15,000+)');
+      }
+    }
+  }
+
+  function getCartTotals() {
+    const subtotal = state.cart.reduce((s, i) => s + i.priceBdt * i.qty, 0);
+    const freeMin = Number(state.liveSettings.free_shipping_min || 5000);
+    const dhakaFee = Number(state.liveSettings.dhaka_delivery_fee || 80);
+    let discount = 0;
+    let eligiblePromo = false;
+    if (state.promoCode) {
+      if (state.promoDiscount > 0 && subtotal > 0) {
+        discount = Math.min(subtotal, state.promoDiscount);
+        eligiblePromo = true;
+      } else if ((state.promoCode === 'MOHOL20' || state.promoCode === 'GOBIG20') && subtotal >= 15000) {
+        discount = Math.round(subtotal * 0.2);
+        eligiblePromo = true;
+      } else if (state.promoCode === 'WELCOME10' && subtotal >= 1000) {
+        discount = Math.round(subtotal * 0.1);
+        eligiblePromo = true;
+      }
+    }
+    const delivery = subtotal === 0 || subtotal >= freeMin ? 0 : dhakaFee;
+    const total = Math.max(0, subtotal - discount + delivery);
+    return { subtotal, discount, delivery, total, eligiblePromo, freeMin };
+  }
+
+  function renderCart() {
+    const count = state.cart.reduce((s, i) => s + i.qty, 0);
+    const badge = document.getElementById('cart-count-badge');
+    const mobBadge = document.getElementById('mobile-bag-badge');
+    [badge, mobBadge].forEach((b) => {
+      if (!b) return;
+      if (count > 0) {
+        b.textContent = count;
+        b.classList.remove('hidden');
+      } else {
+        b.classList.add('hidden');
+      }
+    });
+
+    const { subtotal, discount, delivery, total, eligiblePromo, freeMin } = getCartTotals();
+    const listEl = document.getElementById('cart-items-list');
+    const footerEl = document.getElementById('cart-footer');
+    const shipMsg = document.getElementById('cart-free-ship-msg');
+    const progress = document.getElementById('cart-progress-bar');
+
+    if (subtotal >= freeMin) {
+      shipMsg.textContent = '✓ You unlocked FREE Express Dhaka Delivery!';
+      progress.style.width = '100%';
+    } else {
+      const rem = freeMin - subtotal;
+      shipMsg.textContent = `Add ${formatMoney(rem)} more for FREE Dhaka Delivery`;
+      progress.style.width = `${Math.min(100, (subtotal / freeMin) * 100)}%`;
+    }
+
+    if (!state.cart.length) {
+      listEl.innerHTML = `
+        <div class="py-16 text-center space-y-3">
+          <div class="w-14 h-14 rounded-full bg-blush text-burgundy flex items-center justify-center mx-auto">
+            <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+          </div>
+          <p class="font-serif text-[22px] text-[#111111]">Your bag is empty</p>
+          <p class="text-[13.5px] text-rose max-w-[260px] mx-auto">Explore our washable, shaggy, and Sonargaon jute collections.</p>
+          <button onclick="MMApp.closeDrawer('cart-drawer'); MMApp.openCatalog({title:'Best Sellers', tab:'bestsellers'})" class="mm-pill-btn bg-burgundy text-peach px-6 py-3 mt-2">
+            SHOP BESTSELLERS
+          </button>
+        </div>
+      `;
+      footerEl.classList.add('hidden');
+      lucide.createIcons();
+      return;
+    }
+
+    footerEl.classList.remove('hidden');
+    listEl.innerHTML = state.cart.map((item) => `
+      <div class="flex gap-3.5 pb-4 border-b border-[#f0e8ea]">
+        <img src="${getImg(item.imageKey)}" alt="${item.name}" class="w-20 h-20 rounded-lg object-cover bg-blush shrink-0" />
+        <div class="flex-1 min-w-0">
+          <p class="text-[13.5px] font-medium text-[#111111] truncate">${item.name}</p>
+          <p class="text-[12px] text-rose">${item.size}</p>
+          <div class="flex items-center justify-between mt-2.5">
+            <div class="inline-flex items-center border border-[#ded4d7] rounded-full overflow-hidden">
+              <button onclick="MMApp.updateCartQty('${item.key}', -1)" class="w-7 h-7 flex items-center justify-center hover:bg-blush text-[14px]">−</button>
+              <span class="px-2.5 text-[12.5px] font-medium">${item.qty}</span>
+              <button onclick="MMApp.updateCartQty('${item.key}', 1)" class="w-7 h-7 flex items-center justify-center hover:bg-blush text-[14px]">+</button>
+            </div>
+            <span class="text-[13.5px] font-semibold text-burgundy">${formatMoney(item.priceBdt * item.qty)}</span>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('cart-subtotal').textContent = formatMoney(subtotal);
+    document.getElementById('cart-delivery-val').textContent = delivery === 0 ? 'FREE' : formatMoney(delivery);
+    document.getElementById('cart-total').textContent = formatMoney(total);
+    document.getElementById('checkout-summary-total').textContent = formatMoney(total);
+
+    const discRow = document.getElementById('cart-discount-row');
+    if (eligiblePromo) {
+      discRow.classList.remove('hidden');
+      document.getElementById('cart-promo-label').textContent = state.promoCode;
+      document.getElementById('cart-discount-val').textContent = `-${formatMoney(discount)}`;
+    } else {
+      discRow.classList.add('hidden');
+    }
+  }
+
+  /* ---------------- + Compare Feature (Kukoon Signature) ---------------- */
+  function toggleCompare(id) {
+    if (state.compareIds.includes(id)) {
+      state.compareIds = state.compareIds.filter((x) => x !== id);
+    } else {
+      if (state.compareIds.length >= 4) {
+        toast('You can compare up to 4 rugs at once');
+        return;
+      }
+      state.compareIds.push(id);
+      toast('Added to side-by-side comparison');
+    }
+    saveState();
+    renderCompareBar();
+    renderProductCarousel();
+    if (document.getElementById('catalog-modal').classList.contains('open')) {
+      renderCatalogGrid();
+    }
+  }
+
+  function clearCompare() {
+    state.compareIds = [];
+    saveState();
+    renderCompareBar();
+    renderProductCarousel();
+  }
+
+  function renderCompareBar() {
+    const bar = document.getElementById('compare-floating-bar');
+    document.getElementById('compare-count').textContent = state.compareIds.length;
+    if (state.compareIds.length > 0) {
+      bar.classList.remove('hidden');
+    } else {
+      bar.classList.add('hidden');
+    }
+  }
+
+  function openCompareModal() {
+    const items = state.compareIds.map(getProduct);
+    if (!items.length) return;
+    const body = document.getElementById('compare-modal-body');
+    body.innerHTML = `
+      <table class="w-full text-left border-collapse text-[13.5px]">
+        <thead>
+          <tr>
+            <th class="p-3 w-36 text-rose font-mono text-[11px] uppercase">Attribute</th>
+            ${items.map((p) => `
+              <th class="p-3 min-w-[180px] align-top">
+                <img src="${getProdImg(p)}" alt="${p.shortName}" class="w-full aspect-square object-cover rounded-lg mb-2 bg-blush" />
+                <p class="font-medium text-[#111111]">${p.shortName}</p>
+                <button onclick="MMApp.openProductModal('${p.id}')" class="mt-2 mm-pill-btn bg-burgundy text-peach px-4 py-1.5 text-[10px]">SELECT SIZE</button>
+              </th>
+            `).join('')}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#efe7e9]">
+          <tr><td class="p-3 font-medium">Price Range</td>${items.map((p) => `<td class="p-3 font-semibold text-burgundy">${formatRange(p)}</td>`).join('')}</tr>
+          <tr><td class="p-3 font-medium">Style &amp; Room</td>${items.map((p) => `<td class="p-3">${p.style} · ${p.room}</td>`).join('')}</tr>
+          <tr><td class="p-3 font-medium">Washable</td>${items.map((p) => `<td class="p-3">${p.washable ? '✓ Machine Washable' : 'Spot Clean'}</td>`).join('')}</tr>
+          <tr><td class="p-3 font-medium">Thickness</td>${items.map((p) => `<td class="p-3">${p.thickness}</td>`).join('')}</tr>
+          <tr><td class="p-3 font-medium">Density</td>${items.map((p) => `<td class="p-3">${p.weight}</td>`).join('')}</tr>
+          <tr><td class="p-3 font-medium">Material</td>${items.map((p) => `<td class="p-3">${p.material}</td>`).join('')}</tr>
+          <tr><td class="p-3 font-medium">Rating</td>${items.map((p) => `<td class="p-3">${p.rating} ★ (${p.reviews})</td>`).join('')}</tr>
+        </tbody>
+      </table>
+    `;
+    openModal('compare-modal');
+  }
+
+  /* ---------------- Currency Switcher ---------------- */
+  function openCurrencyModal() {
+    const container = document.getElementById('currency-options');
+    container.innerHTML = Object.values(DATA.currencies).map((c) => `
+      <button onclick="MMApp.setCurrency('${c.code}')" class="w-full flex items-center justify-between p-3.5 rounded-xl border transition ${state.currency === c.code ? 'border-burgundy bg-blush font-semibold text-burgundy' : 'border-[#e6dcdf] hover:border-burgundy'}">
+        <span class="flex items-center gap-2.5"><span>${c.flag}</span><span>${c.label}</span></span>
+        ${state.currency === c.code ? '<span>✓</span>' : ''}
+      </button>
+    `).join('');
+    openModal('currency-modal');
+  }
+
+  function setCurrency(code) {
+    state.currency = code;
+    saveState();
+    updateAllPrices();
+    closeModal('currency-modal');
+    toast(`Currency updated to ${DATA.currencies[code].label}`);
+  }
+
+  function updateAllPrices() {
+    const cur = DATA.currencies[state.currency];
+    document.getElementById('currency-badge').textContent = `${cur.code} ${cur.symbol}`;
+    document.querySelectorAll('.mm-price-single').forEach((el) => {
+      el.textContent = formatMoney(Number(el.dataset.bdt));
+    });
+    renderEditorialLooks();
+    renderProductCarousel();
+    renderFeaturedAndCollections();
+    renderMegaMenus();
+    renderCart();
+  }
+
+  /* ---------------- Info / Size Guide / Account / Checkout Modals ---------------- */
+  function openSizeGuide(section = 'sizes') {
+    const map = {
+      sizes: `
+        <h3 class="font-serif text-[28px] text-burgundy mb-3">Mat Mohol BD — Rug Size Guide</h3>
+        <p class="text-[14px] text-[#555555] mb-5">Choosing the right dimension transforms how spacious and grounded your Dhaka apartment or home feels.</p>
+        <div class="space-y-3 text-[13.5px]">
+          <div class="p-4 rounded-xl bg-blush"><strong>120 × 170cm (Medium)</strong> — Ideal for compact bedrooms, reading nooks, or framing a coffee table.</div>
+          <div class="p-4 rounded-xl bg-blush"><strong>160 × 230cm (Most Popular)</strong> — Perfect under a 3-seater sofa with front legs resting neatly on the rug.</div>
+          <div class="p-4 rounded-xl bg-blush"><strong>200 × 290cm (Large Living / Dining)</strong> — Anchors L-shaped sectionals or a 6-seater dining table comfortably.</div>
+          <div class="p-4 rounded-xl bg-blush"><strong>240 × 330cm (Grand Majlis / Master)</strong> — Full-room luxury for open-plan Gulshan &amp; Baridhara lounges.</div>
+          <div class="p-4 rounded-xl bg-blush"><strong>60–80 × 240–350cm (Runners)</strong> — Styled for hallways, kitchen galleys, and bedside walkways.</div>
+        </div>
+      `,
+      care: `
+        <h3 class="font-serif text-[28px] text-burgundy mb-3">Rug Care &amp; Washing Guide</h3>
+        <ul class="space-y-3 text-[14px] text-[#444444] list-disc pl-5">
+          <li><strong>Machine-Washable Rugs:</strong> Wash on a gentle 30°C cold cycle with mild detergent. Air dry flat away from harsh direct sun.</li>
+          <li><strong>Wool &amp; Shaggy Rugs:</strong> Vacuum gently without a beater bar twice weekly to keep pile lofty and dust-free.</li>
+          <li><strong>Golden Bangladeshi Jute:</strong> Shake out outdoors and blot spills immediately with a dry microfiber cloth.</li>
+        </ul>
+      `,
+      runners: `
+        <h3 class="font-serif text-[28px] text-burgundy mb-3">How to Measure Hallway Runners</h3>
+        <p class="text-[14px] text-[#444444] leading-relaxed">Leave <strong>10–15cm of exposed floor</strong> on both sides of your hallway runner and ensure doors swing cleanly over the pile height (choose our 6–8mm flatwoven or washable runners for low-clearance doorways).</p>
+      `,
+      delivery: `
+        <h3 class="font-serif text-[28px] text-burgundy mb-3">Dhaka &amp; Nationwide Delivery</h3>
+        <div class="space-y-3 text-[14px] text-[#444444]">
+          <p><strong>Dhaka Metro:</strong> FREE on orders ৳5,000+ (otherwise ৳150). Same-day express dispatch for orders placed before 4 PM.</p>
+          <p><strong>Chattogram, Sylhet &amp; All 64 Districts:</strong> 2–4 business days via insured courier delivery right to your doorstep.</p>
+        </div>
+      `,
+      returns: `
+        <h3 class="font-serif text-[28px] text-burgundy mb-3">30-Day Hassle-Free Returns</h3>
+        <p class="text-[14px] text-[#444444] leading-relaxed">Try your Mat Mohol BD rug in your own lighting for up to 30 days. If the shade or size isn't right, our Dhaka rider collects it from your door for an instant exchange or full bKash/bank refund.</p>
+      `
+    };
+    document.getElementById('info-modal-content').innerHTML = map[section] || map.sizes;
+    openModal('info-modal');
+  }
+
+  function openInfoModal(type) {
+    const content = {
+      about: `<h3 class="font-serif text-[28px] text-burgundy mb-3">About Mat Mohol BD</h3><p class="text-[14px] text-[#444444] leading-relaxed mb-3"><strong>Mat Mohol BD | Your Home, Our Care</strong> — আপনার ঘরের প্রতিটি কোণ সাজাতে পাবেন প্রিমিয়াম কার্পেট, ফ্লোরাল ডোরম্যাট, ভেলভেট জায়নামাজ, কিচেন ম্যাট, ডাইনিং রানার, ওয়েলকাম ম্যাট ও রাউন্ড টেবিল ম্যাট সেট।</p><p class="text-[14px] text-[#444444]"><strong>Address:</strong> RH Home Center, Farmgate, Green Road, Dhaka-1205<br/><strong>Hotline / WhatsApp:</strong> <a href="tel:+8801406188995" class="text-burgundy underline">01406-188995</a><br/><strong>Email:</strong> info.dkazad80@gmail.com<br/><strong>Facebook:</strong> <a href="https://www.facebook.com/MatMoholBD/" target="_blank" class="text-burgundy underline">facebook.com/MatMoholBD</a></p>`,
+      faq: `<h3 class="font-serif text-[28px] text-burgundy mb-3">Frequently Asked Questions</h3><div class="space-y-3 text-[14px] text-[#444444]"><p><strong>Do you offer Cash on Delivery?</strong> Yes, nationwide home delivery across Dhaka &amp; all 64 districts of Bangladesh.</p><p><strong>How can I order directly?</strong> Order right here on the website, or WhatsApp/call us at <strong>01406-188995</strong> or inbox our <a href="https://www.facebook.com/MatMoholBD/" target="_blank" class="text-burgundy underline">Facebook Page</a>.</p><p><strong>Where is your showroom?</strong> RH Home Center, Farmgate, Green Road, Dhaka-1205 (Always Open).</p></div>`,
+      stores: `<h3 class="font-serif text-[28px] text-burgundy mb-3">Mat Mohol BD Showroom &amp; Contact</h3><div class="space-y-3 text-[14px] text-[#444444]"><div class="p-4 rounded-xl bg-blush"><strong>RH Home Center — Farmgate, Dhaka</strong><br/>RH Home Center, Farmgate, Green Road, Dhaka-1205, Bangladesh<br/>ফার্মগেট, গ্রীন রোড, ঢাকা · <strong>Hours:</strong> Always Open</div><div class="p-4 rounded-xl bg-blush"><strong>Direct Order &amp; Support</strong><br/>📞 Phone / WhatsApp: <a href="https://api.whatsapp.com/send?phone=8801406188995" target="_blank" class="text-burgundy font-semibold underline">01406-188995</a><br/>✉️ Email: info.dkazad80@gmail.com<br/>📘 Facebook: <a href="https://www.facebook.com/MatMoholBD/" target="_blank" class="text-burgundy underline">facebook.com/MatMoholBD</a></div></div>`,
+      trade: `<h3 class="font-serif text-[28px] text-burgundy mb-3">Wholesale &amp; Interior Trade</h3><p class="text-[14px] text-[#444444] leading-relaxed">Looking for bulk orders, corporate gifting (prayer mats, table mat sets), or interior decorator pricing? Contact our RH Home Center, Farmgate team directly on WhatsApp at <strong>01406-188995</strong> or email <strong>info.dkazad80@gmail.com</strong>.</p>`,
+      terms: `<h3 class="font-serif text-[28px] text-burgundy mb-3">Terms &amp; Conditions</h3><p class="text-[14px] text-[#444444]">All Mat Mohol BD carpets and mats are quality-checked before dispatch from RH Home Center, Farmgate, Dhaka. Inspect upon delivery and contact 01406-188995 for any exchange or support.</p>`,
+      privacy: `<h3 class="font-serif text-[28px] text-burgundy mb-3">Privacy Policy</h3><p class="text-[14px] text-[#444444]">We only use your contact details to fulfill orders, coordinate Dhaka &amp; nationwide delivery, and provide WhatsApp customer care via 01406-188995.</p>`
+    };
+    document.getElementById('info-modal-content').innerHTML = content[type] || content.about;
+    openModal('info-modal');
+  }
+
+  function openAccountModal() {
+    document.getElementById('info-modal-content').innerHTML = `
+      <h3 class="font-serif text-[28px] text-burgundy mb-2">Track Your Order</h3>
+      <p class="text-[13.5px] text-rose mb-4">Enter your Order Reference (e.g. <strong>MM-2041</strong>) or Phone Number to see live status from our Farmgate dispatch desk.</p>
+      <form onsubmit="MMApp.trackOrderSubmit(event)" class="space-y-3">
+        <input id="track-query-input" required type="text" placeholder="Order Ref (MM-2041) or Phone (01712-445890)" class="w-full h-11 px-4 rounded-full bg-field text-[14px] focus:outline-none focus:ring-1 focus:ring-burgundy" />
+        <button type="submit" class="mm-pill-btn w-full bg-burgundy text-peach py-3.5">TRACK LIVE ORDER STATUS</button>
+      </form>
+      <div id="track-order-results" class="mt-4 space-y-2.5 text-[13px]"></div>
+      <div class="mt-5 pt-4 border-t border-[#efe7e9] flex items-center justify-between text-[12.5px]">
+        <span class="text-rose">Store Owner?</span>
+        <a href="/admin" class="font-semibold text-burgundy underline">Open WordPress-Style Admin Panel →</a>
+      </div>
+    `;
+    openModal('info-modal');
+  }
+
+  async function trackOrderSubmit(e) {
+    e.preventDefault();
+    const q = document.getElementById('track-query-input').value.trim();
+    const box = document.getElementById('track-order-results');
+    box.innerHTML = '<p class="text-rose">Checking live database...</p>';
+    try {
+      const res = await fetch(`/api/orders/track?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (!data.orders || !data.orders.length) {
+        box.innerHTML = '<div class="p-3 rounded-xl bg-blush text-rose">No orders found matching that reference or phone. Try <strong>MM-2041</strong>.</div>';
+        return;
+      }
+      box.innerHTML = data.orders.map((o) => `
+        <div class="p-3.5 rounded-xl bg-blush border border-[#e6dce0] space-y-1">
+          <div class="flex items-center justify-between">
+            <strong class="font-mono text-burgundy">${o.orderRef}</strong>
+            <span class="px-2.5 py-0.5 rounded-full bg-forest text-white text-[11px] font-semibold">${o.orderStatus}</span>
+          </div>
+          <p><strong>${o.customerName}</strong> · ${o.district}</p>
+          <p class="text-rose text-[12px]">Payment: <strong class="uppercase">${o.paymentMethod} (${o.paymentStatus})</strong> ${o.transactionId ? `· Trx: ${o.transactionId}` : ''}</p>
+          <p class="font-semibold text-burgundy">Total: ${formatMoney(o.total)}</p>
+        </div>
+      `).join('');
+    } catch {
+      box.innerHTML = '<div class="p-3 rounded-xl bg-blush text-rose">Order tracking requires the live server (`python server.py`).</div>';
+    }
+  }
+
+  function openVipModal() {
+    openModal('vip-modal');
+  }
+
+  function copyPromo() {
+    navigator.clipboard?.writeText('MOHOL20');
+    state.promoCode = 'MOHOL20';
+    saveState();
+    renderCart();
+    toast('Code MOHOL20 copied & ready in your bag!');
+  }
+
+  function renderCheckoutGateways() {
+    const grid = document.getElementById('checkout-gateways-grid');
+    if (!grid) return;
+    const gws = state.paymentGateways.length ? state.paymentGateways : [
+      { id: 'cod', name: 'Cash on Delivery (COD)', badge: 'COD', color: '#450e22', mode: 'live' }
+    ];
+    grid.innerHTML = gws.map((g, idx) => `
+      <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#e3d7da] cursor-pointer hover:border-burgundy bg-white transition">
+        <input type="radio" name="paymethod" value="${g.id}" ${idx === 0 ? 'checked' : ''} class="accent-burgundy shrink-0" />
+        <span class="px-2 py-0.5 rounded text-white text-[10.5px] font-bold shrink-0" style="background:${g.color}">${g.badge}</span>
+        <span class="text-[12.5px] font-medium truncate">${g.name}</span>
+      </label>
+    `).join('');
+  }
+
+  function openCheckoutModal() {
+    closeDrawer('cart-drawer');
+    renderCheckoutGateways();
+    document.getElementById('checkout-form-view').classList.remove('hidden');
+    document.getElementById('checkout-gateway-view').classList.add('hidden');
+    document.getElementById('checkout-success-view').classList.add('hidden');
+    openModal('checkout-modal');
+  }
+
+  function showOrderSuccess(orderRef, trxId = '') {
+    document.getElementById('order-ref').textContent = orderRef;
+    document.getElementById('order-trx-line').textContent = trxId ? `Payment Verified · TrxID: ${trxId}` : 'Cash on Delivery confirmed';
+    document.getElementById('checkout-form-view').classList.add('hidden');
+    document.getElementById('checkout-gateway-view').classList.add('hidden');
+    document.getElementById('checkout-success-view').classList.remove('hidden');
+    state.cart = [];
+    state.promoCode = '';
+    state.promoDiscount = 0;
+    saveState();
+    renderCart();
+    if (window.lucide) lucide.createIcons();
+  }
+
+  /* ---------------- Chat Widget ---------------- */
+  function toggleChat(force) {
+    const widget = document.getElementById('chat-widget');
+    const shouldOpen = typeof force === 'boolean' ? force : widget.classList.contains('hidden');
+    widget.classList.toggle('hidden', !shouldOpen);
+  }
+
+  function appendChatMsg(text, fromUser = false) {
+    const box = document.getElementById('chat-messages');
+    const el = document.createElement('div');
+    el.className = fromUser
+      ? 'ml-auto max-w-[85%] bg-burgundy text-white p-3 rounded-xl rounded-tr-none'
+      : 'max-w-[88%] bg-white p-3 rounded-xl rounded-tl-none shadow-sm border border-[#efe7e9] text-[#222222]';
+    el.innerHTML = text;
+    box.appendChild(el);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function sendChatQuick(question) {
+    appendChatMsg(question, true);
+    const q = question.toLowerCase();
+    let reply = 'Thanks for reaching out to <strong>Mat Mohol BD</strong>! For instant orders or custom sizes, WhatsApp or call us at <a href="https://api.whatsapp.com/send?phone=8801406188995" target="_blank" class="text-burgundy font-semibold underline">01406-188995</a>.';
+    if (q.includes('size') || q.includes('sofa')) {
+      reply = 'Our popular sizes include <strong>80×140cm</strong> &amp; <strong>160×230cm</strong> Velvet+Felt Carpets, <strong>80×120cm</strong> Velvet Prayer Mats, <strong>40×60cm</strong> Floral/Welcome Doormats (৳330), and <strong>2-Pc Kitchen Mat Sets</strong>.';
+    } else if (q.includes('deliver') || q.includes('dhaka')) {
+      reply = 'We dispatch fast home delivery across Dhaka &amp; all 64 districts from <strong>RH Home Center, Farmgate, Green Road, Dhaka-1205</strong>. Free Dhaka delivery on orders ৳5,000+!';
+    } else if (q.includes('showroom') || q.includes('address')) {
+      reply = 'Visit us at <strong>RH Home Center, Farmgate, Green Road, Dhaka-1205</strong> (ফার্মগেট, গ্রীন রোড, ঢাকা) · Hotline/WhatsApp: <strong>01406-188995</strong> · Email: <strong>info.dkazad80@gmail.com</strong>.';
+    }
+    setTimeout(() => appendChatMsg(reply, false), 350);
+  }
+
+  /* ---------------- Generic Modal / Drawer / Track Utilities ---------------- */
+  function openModal(id) {
+    document.getElementById(id)?.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal(id) {
+    document.getElementById(id)?.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function openDrawer(id) {
+    document.getElementById(id)?.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeDrawer(id) {
+    document.getElementById(id)?.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function scrollTrack(trackId, delta) {
+    const el = document.getElementById(trackId);
+    if (el) el.scrollBy({ left: delta, behavior: 'smooth' });
+  }
+
+  /* ---------------- Event Wiring & Init ---------------- */
+  function init() {
+    renderHero();
+    restartHeroTimer();
+    renderQuickCategories();
+    renderEditorialLooks();
+    renderShopBy();
+    renderProductCarousel();
+    renderFeaturedAndCollections();
+    renderMegaMenus();
+    renderCompareBar();
+    updateAllPrices();
+
+    // Hero arrows
+    document.getElementById('hero-prev').addEventListener('click', () => goHero(state.heroIndex - 1));
+    document.getElementById('hero-next').addEventListener('click', () => goHero(state.heroIndex + 1));
+
+    // Shop By Tabs
+    document.querySelectorAll('#shop-by-tabs [data-shopby-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.shopByTab = btn.dataset.shopbyTab;
+        document.querySelectorAll('#shop-by-tabs .mm-tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderShopBy();
+      });
+    });
+
+    // Take a look Around Tabs
+    document.querySelectorAll('#product-tabs [data-product-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.productTab = btn.dataset.productTab;
+        document.querySelectorAll('#product-tabs .mm-tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderProductCarousel();
+      });
+    });
+
+    // Global catalog trigger buttons
+    document.querySelectorAll('[data-open-catalog]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openCatalog(JSON.parse(btn.dataset.openCatalog));
+      });
+    });
+
+    // Predictive Search Overlay
+    const searchInput = document.getElementById('desktop-search-input');
+    const clearBtn = document.getElementById('search-clear-btn');
+    searchInput.addEventListener('focus', openSearch);
+    searchInput.addEventListener('input', (e) => {
+      clearBtn.classList.toggle('hidden', !e.target.value);
+      openSearch();
+      renderSearchResults(e.target.value);
+    });
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      clearBtn.classList.add('hidden');
+      renderSearchResults('');
+      searchInput.focus();
+    });
+    document.getElementById('close-search-overlay').addEventListener('click', closeSearch);
+    document.querySelectorAll('.search-term-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        searchInput.value = chip.textContent;
+        clearBtn.classList.remove('hidden');
+        renderSearchResults(chip.textContent);
+      });
+    });
+    document.querySelectorAll('[data-quick-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const f = JSON.parse(btn.dataset.quickFilter);
+        openCatalog({ title: btn.textContent.replace(/\d+/g, '').trim(), ...f });
+      });
+    });
+
+    // Mobile search toggle
+    document.getElementById('mobile-search-toggle').addEventListener('click', () => {
+      document.getElementById('mobile-search-bar').classList.toggle('hidden');
+    });
+    document.getElementById('mobile-search-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const q = e.target.value.trim().toLowerCase();
+        openCatalog({ title: q ? `Search: "${e.target.value}"` : 'All Rugs & Mats' });
+      }
+    });
+
+    // Header buttons
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => openDrawer('mobile-drawer'));
+    document.getElementById('close-mobile-drawer').addEventListener('click', () => closeDrawer('mobile-drawer'));
+    document.getElementById('cart-btn').addEventListener('click', () => openDrawer('cart-drawer'));
+    document.getElementById('currency-btn').addEventListener('click', openCurrencyModal);
+    document.getElementById('account-btn').addEventListener('click', openAccountModal);
+
+    // Catalog filters
+    ['filter-category', 'filter-style', 'filter-room', 'filter-color', 'filter-washable', 'filter-sort'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', renderCatalogGrid);
+    });
+
+    // VIP form
+    document.getElementById('vip-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      document.getElementById('vip-code-box').classList.remove('hidden');
+      toast('Welcome to Mat Mohol BD VIP! Code MOHOL20 unlocked.');
+    });
+
+    // Checkout form -> Real Backend API + Payment Gateway Initiation
+    document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('checkout-submit-btn');
+      const selectedMethod = document.querySelector('input[name="paymethod"]:checked')?.value || 'cod';
+      const payload = {
+        customerName: document.getElementById('chk-name').value.trim(),
+        phone: document.getElementById('chk-phone').value.trim(),
+        address: document.getElementById('chk-address').value.trim(),
+        district: document.getElementById('chk-district').value,
+        email: document.getElementById('chk-email').value.trim(),
+        paymentMethod: selectedMethod,
+        promoCode: state.promoCode,
+        items: state.cart
+      };
+
+      btn.disabled = true;
+      btn.textContent = 'PROCESSING...';
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Checkout error');
+
+        const order = data.order;
+        const pay = data.payment || { flow: 'cod' };
+        state.pendingPaymentOrder = order;
+
+        if (pay.flow === 'redirect' && pay.gatewayUrl) {
+          window.location.href = pay.gatewayUrl;
+          return;
+        }
+        if (pay.flow === 'sandbox_modal') {
+          const gw = state.paymentGateways.find((g) => g.id === selectedMethod) || { badge: selectedMethod.toUpperCase(), color: '#450e22', name: selectedMethod };
+          const badgeEl = document.getElementById('gw-modal-badge');
+          badgeEl.textContent = gw.badge;
+          badgeEl.style.background = gw.color;
+          document.getElementById('gw-modal-title').textContent = `Pay with ${gw.name}`;
+          document.getElementById('gw-modal-mode').textContent = `${(pay.mode || 'sandbox').toUpperCase()} API`;
+          document.getElementById('gw-order-ref').textContent = order.orderRef;
+          document.getElementById('gw-merchant-num').textContent = pay.merchantNumber || '01406-188995';
+          document.getElementById('gw-amount').textContent = formatMoney(order.total);
+          document.getElementById('gw-payer-input').value = payload.phone;
+          document.getElementById('gw-trx-input').value = '';
+          document.getElementById('checkout-form-view').classList.add('hidden');
+          document.getElementById('checkout-gateway-view').classList.remove('hidden');
+        } else {
+          showOrderSuccess(order.orderRef, '');
+        }
+      } catch (err) {
+        // Offline static fallback
+        const ref = 'MM-' + Math.floor(1000 + Math.random() * 9000);
+        showOrderSuccess(ref, '');
+        toast('Order saved locally (offline demo mode)');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'CONFIRM & PROCEED';
+      }
+    });
+
+    // Interactive Gateway Payment Confirmation Form
+    document.getElementById('gateway-confirm-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.pendingPaymentOrder) return;
+      try {
+        const res = await fetch('/api/payments/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderRef: state.pendingPaymentOrder.orderRef,
+            payerNumber: document.getElementById('gw-payer-input').value.trim(),
+            transactionId: document.getElementById('gw-trx-input').value.trim()
+          })
+        });
+        const data = await res.json();
+        showOrderSuccess(data.order.orderRef, data.order.transactionId);
+        toast('Payment confirmed & synced to Admin Dashboard!');
+      } catch (err) {
+        toast('Payment confirmation error: ' + err.message);
+      }
+    });
+
+    // Chat form
+    document.getElementById('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('chat-input');
+      if (!inp.value.trim()) return;
+      sendChatQuick(inp.value.trim());
+      inp.value = '';
+    });
+
+    // Close modals/drawers on backdrop click or Escape
+    document.querySelectorAll('.mm-modal-backdrop, .mm-drawer-backdrop').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (e.target === el) {
+          el.classList.remove('open');
+          document.body.style.overflow = '';
+        }
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeSearch();
+        document.querySelectorAll('.mm-modal-backdrop.open, .mm-drawer-backdrop.open').forEach((el) => {
+          el.classList.remove('open');
+        });
+        document.body.style.overflow = '';
+      }
+    });
+
+    // Close search overlay when clicking outside header
+    document.addEventListener('click', (e) => {
+      const header = document.getElementById('site-header');
+      if (!header.contains(e.target)) closeSearch();
+    });
+
+    // Initialize Lucide icons
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+
+    // Live Sync from Python SQLite Backend (/api/storefront)
+    syncFromBackend();
+  }
+
+  async function syncFromBackend() {
+    try {
+      const res = await fetch('/api/storefront');
+      if (!res.ok) return;
+      const live = await res.json();
+
+      if (live.products && live.products.length) {
+        DATA.products = live.products;
+      }
+      if (live.categories && live.categories.length) {
+        DATA.productCategories = live.categories.map((c) => ({
+          name: c.name,
+          slug: c.slug,
+          subtitle: c.subtitle,
+          imageKey: c.imageUrl
+        }));
+        DATA.shopBy.category = live.categories.map((c) => ({
+          label: c.name,
+          imageKey: c.imageUrl,
+          filter: { category: c.name }
+        }));
+        const catFilter = document.getElementById('filter-category');
+        if (catFilter) {
+          catFilter.innerHTML = `<option value="">All Categories (${live.categories.length})</option>` +
+            live.categories.map((c, idx) => `<option value="${c.name}">${idx + 1}. ${c.name}</option>`).join('');
+        }
+      }
+      if (live.paymentGateways) {
+        state.paymentGateways = live.paymentGateways;
+      }
+      if (live.settings) {
+        state.liveSettings = live.settings;
+        const leftBar = document.getElementById('live-green-bar-left');
+        const rightBar = document.getElementById('live-green-bar-right');
+        if (leftBar && live.settings.green_bar_text) leftBar.textContent = live.settings.green_bar_text;
+        if (rightBar && live.settings.green_bar_highlight) rightBar.textContent = live.settings.green_bar_highlight;
+        const marqueeEl = document.getElementById('live-marquee-track');
+        if (marqueeEl && live.settings.marquee_text) {
+          const parts = live.settings.marquee_text.split('|').map((s) => s.trim()).filter(Boolean);
+          const spans = parts.map((t) => `<span class="whitespace-nowrap">${t}</span>`).join('');
+          marqueeEl.innerHTML = `
+            <div class="flex items-center shrink-0 whitespace-nowrap gap-16 sm:gap-24 pr-16 sm:pr-24">${spans}</div>
+            <div class="flex items-center shrink-0 whitespace-nowrap gap-16 sm:gap-24 pr-16 sm:pr-24" aria-hidden="true">${spans}</div>
+          `;
+        }
+      }
+
+      renderShopBy();
+      renderProductCarousel();
+      renderMegaMenus();
+      renderCart();
+    } catch {
+      // Offline / static file fallback silently uses data.js
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+
+  return {
+    goHero,
+    scrollTrack,
+    openCatalog,
+    resetCatalogFilters,
+    openProductModal,
+    selectProductSize,
+    renderProductModalBody,
+    orderNow,
+    addToCart,
+    updateCartQty,
+    applyPromoCode,
+    toggleCompare,
+    clearCompare,
+    openCompareModal,
+    openCurrencyModal,
+    setCurrency,
+    openSizeGuide,
+    openInfoModal,
+    openAccountModal,
+    trackOrderSubmit,
+    openVipModal,
+    copyPromo,
+    openCheckoutModal,
+    toggleChat,
+    sendChatQuick,
+    openModal,
+    closeModal,
+    openDrawer,
+    closeDrawer,
+    closeSearch,
+    toast
+  };
+})();

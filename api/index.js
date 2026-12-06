@@ -1,0 +1,885 @@
+// Mat Mohol BD — Vercel Serverless API powered by Supabase PostgreSQL & Storage
+// Zero external dependencies (Node.js 20+ built-in fetch & crypto)
+
+const crypto = require('crypto');
+
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+let seededOnce = false;
+
+/* ---------------- Crypto & Helpers ---------------- */
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const dk = crypto.pbkdf2Sync(password, salt, 120000, 32, 'sha256').toString('hex');
+  return `${salt}$${dk}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes('$')) return false;
+  const [salt, expected] = stored.split('$', 2);
+  const actual = hashPassword(password, salt).split('$', 2)[1];
+  try {
+    return crypto.timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
+  } catch {
+    return false;
+  }
+}
+
+function sendJson(res, data, status = 200) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(data));
+}
+
+async function readBody(req) {
+  if (req.body && typeof req.body === 'object') return req.body;
+  return new Promise((resolve) => {
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; });
+    req.on('end', () => {
+      try { resolve(raw ? JSON.parse(raw) : {}); } catch { resolve({}); }
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+
+/* ---------------- Supabase PostgREST Helper ---------------- */
+async function sb(path, { method = 'GET', body = null, prefer = '' } = {}) {
+  if (!SUPABASE_URL || !SERVICE_KEY) {
+    throw new Error('Supabase environment variables (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) are not configured.');
+  }
+  const headers = {
+    apikey: SERVICE_KEY,
+    Authorization: `Bearer ${SERVICE_KEY}`,
+    'Content-Type': 'application/json'
+  };
+  if (prefer) headers.Prefer = prefer;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+  if (!res.ok) {
+    const msg = (json && (json.message || json.error || json.details)) || `Supabase error (${res.status})`;
+    throw new Error(msg);
+  }
+  return json;
+}
+
+/* ---------------- Seed Data (All 8 Categories, 20 Clean Products, 5 Gateways) ---------------- */
+const SEED_CATEGORIES = [
+  { name: 'Premium Carpet', slug: 'Premium Carpet', subtitle: 'Velvet + Felt dot-coated carpets', image_url: 'assets/products/clean-premium-carpet-crimson.jpg', sort_order: 1 },
+  { name: 'Floral Doormat', slug: 'Floral Doormat', subtitle: 'Botanical anti-slip mats from ৳330', image_url: 'assets/products/clean-floral-doormat-royal.jpg', sort_order: 2 },
+  { name: 'Prayer Mat', slug: 'Prayer Mat', subtitle: '80×120cm premium velvet জায়নামাজ', image_url: 'assets/products/clean-prayer-mat-emerald.jpg', sort_order: 3 },
+  { name: 'Kitchen Mat', slug: 'Kitchen Mat', subtitle: '2-piece Crystal Velvet kitchen sets', image_url: 'assets/products/clean-kitchen-mat-2pc.jpg', sort_order: 4 },
+  { name: 'Dining Runner', slug: 'Dining Runner', subtitle: '6+1 waterproof placemat & runner sets', image_url: 'assets/products/clean-dining-runner-red.jpg', sort_order: 5 },
+  { name: 'Welcome Mat', slug: 'Welcome Mat', subtitle: 'Non-slip entry door mats from ৳330', image_url: 'assets/products/clean-welcome-mat-tulip.jpg', sort_order: 6 },
+  { name: 'Lifestyle Carpet', slug: 'Lifestyle Carpet', subtitle: 'Royal living & bedside carpets', image_url: 'assets/products/lifestyle-carpet-blue.jpg', sort_order: 7 },
+  { name: 'Round Table Mat Set', slug: 'Round Table Mat Set', subtitle: '6 & 7-piece floral & woven sets', image_url: 'assets/products/round-table-mat-floral.jpg', sort_order: 8 }
+];
+
+const SEED_PRODUCTS = [
+  { id: 'mm-01', name: 'Crimson & Navy Royal Persian — Premium Carpet (Velvet + Felt)', short_name: 'Crimson Royal Premium Carpet', badge: 'No. 1 Best Seller', tabs_json: ['new', 'bestsellers'], category: 'Premium Carpet', style: 'Traditional', color: 'Red', room: 'Living Room', washable: true, rating: 4.9, reviews: 184, min_price: 1250, max_price: 3850, compare_at: 1550, discount_label: '19% off', thickness: '10mm Velvet + Felt', weight: '1,950 gsm', material: 'Velvet + Felt Fabric with Anti-Slip Dot Coating', origin: 'Mat Mohol BD · Imported Collection', image_url: 'assets/products/clean-premium-carpet-crimson.jpg', room_image_url: 'assets/products/lifestyle-carpet-blue.jpg', sizes_json: [{ label: '80 × 140cm', price: 1250 }, { label: '120 × 170cm', price: 2150 }, { label: '160 × 230cm', price: 3250 }, { label: '200 × 290cm', price: 3850 }], stock: 42, status: 'published' },
+  { id: 'mm-02', name: 'Ivory & Antique Gold Royal Velvet — Premium Carpet', short_name: 'Ivory & Gold Premium Carpet', badge: 'Best Seller', tabs_json: ['bestsellers', 'washable'], category: 'Premium Carpet', style: 'Vintage', color: 'Cream', room: 'Living Room', washable: true, rating: 4.9, reviews: 146, min_price: 1290, max_price: 3650, compare_at: null, discount_label: null, thickness: '10mm Soft Pile', weight: '1,900 gsm', material: 'Premium Soft Velvet + Anti-Slip Dotted Backing', origin: 'Mat Mohol BD · RH Home Center', image_url: 'assets/products/clean-premium-carpet-royal-gold.jpg', room_image_url: 'assets/products/clean-premium-carpet-crimson.jpg', sizes_json: [{ label: '80 × 140cm', price: 1290 }, { label: '120 × 180cm', price: 2290 }, { label: '160 × 230cm', price: 3650 }], stock: 35, status: 'published' },
+  { id: 'mm-03', name: 'Foldable Beige & Maroon Velvet+Cloth Carpet (50×80cm)', short_name: 'Velvet+Cloth Carpet 50×80', badge: '৳550 Deal', tabs_json: ['bestsellers', 'washable'], category: 'Premium Carpet', style: 'Traditional', color: 'Beige', room: 'Bedroom', washable: true, rating: 4.8, reviews: 218, min_price: 550, max_price: 1150, compare_at: 700, discount_label: '21% off', thickness: '8mm Foldable', weight: '1,450 gsm', material: 'Imported Velvet + Cloth · Soft, Foldable & Easy to Wash', origin: 'Mat Mohol BD · Direct Import', image_url: 'assets/products/clean-premium-carpet-beige-foldable.jpg', room_image_url: 'assets/products/clean-premium-carpet-royal-gold.jpg', sizes_json: [{ label: '50 × 80cm', price: 550 }, { label: '60 × 120cm', price: 850 }, { label: '80 × 140cm', price: 1150 }], stock: 60, status: 'published' },
+  { id: 'mm-04', name: 'Emerald & Gold Royal Medallion — Premium Carpet', short_name: 'Emerald Royal Premium Carpet', badge: 'New Arrival', tabs_json: ['new'], category: 'Premium Carpet', style: 'Traditional', color: 'Green', room: 'Living Room', washable: true, rating: 4.9, reviews: 92, min_price: 1350, max_price: 3450, compare_at: null, discount_label: null, thickness: '10mm', weight: '1,950 gsm', material: 'High-Density Velvet Pile with Non-Slip Base', origin: 'Mat Mohol BD · RH Home Center', image_url: 'assets/products/clean-premium-carpet-emerald.jpg', room_image_url: 'assets/products/lifestyle-carpet-blue.jpg', sizes_json: [{ label: '80 × 140cm', price: 1350 }, { label: '120 × 170cm', price: 2350 }, { label: '160 × 230cm', price: 3450 }], stock: 28, status: 'published' },
+  { id: 'mm-05', name: 'Royal Burgundy & Navy Botanical — Floral Doormat', short_name: 'Royal Botanical Floral Doormat', badge: 'New Arrival', tabs_json: ['new', 'doormats', 'washable'], category: 'Floral Doormat', style: 'Vintage', color: 'Red', room: 'Hallway', washable: true, rating: 4.9, reviews: 168, min_price: 330, max_price: 650, compare_at: 420, discount_label: '21% off', thickness: '8mm Anti-Slip', weight: '1,400 gsm', material: 'Soft Absorbent Floral Woven Pile with Anti-Slip Rubber Base', origin: 'Mat Mohol BD · Entryway Edit', image_url: 'assets/products/clean-floral-doormat-royal.jpg', room_image_url: 'assets/products/clean-floral-doormat-rose.jpg', sizes_json: [{ label: '40 × 60cm', price: 330 }, { label: '50 × 80cm', price: 520 }, { label: 'Combo of 2 (40×60cm)', price: 650 }], stock: 95, status: 'published' },
+  { id: 'mm-06', name: 'Blush Rose & Sage Garden — Floral Doormat (40×60cm)', short_name: 'Blush Rose Floral Doormat', badge: '৳330 Deal', tabs_json: ['bestsellers', 'doormats', 'washable'], category: 'Floral Doormat', style: 'Vintage', color: 'Pink', room: 'Hallway', washable: true, rating: 4.9, reviews: 245, min_price: 330, max_price: 950, compare_at: 400, discount_label: '18% off', thickness: '8mm Rollable', weight: '1,350 gsm', material: 'Soft & Highly Absorbent Micro-Surface · Non-Slip Backside', origin: 'Mat Mohol BD · Direct Import', image_url: 'assets/products/clean-floral-doormat-rose.jpg', room_image_url: 'assets/products/clean-floral-doormat-royal.jpg', sizes_json: [{ label: '40 × 60cm (Single)', price: 330 }, { label: '40 × 60cm (Pack of 2)', price: 640 }, { label: '40 × 60cm (Pack of 3)', price: 950 }], stock: 120, status: 'published' },
+  { id: 'mm-07', name: 'Deep Emerald Velvet Mihrab — Prayer Mat / জায়নামাজ (80×120cm)', short_name: 'Emerald Velvet Prayer Mat', badge: 'No. 1 Best Seller', tabs_json: ['bestsellers', 'new', 'prayer', 'washable'], category: 'Prayer Mat', style: 'Traditional', color: 'Green', room: 'Bedroom', washable: true, rating: 5.0, reviews: 312, min_price: 890, max_price: 1750, compare_at: 1100, discount_label: '19% off', thickness: '12mm Dense Velvet', weight: '1,300 g', material: 'Premium Velvet Top · Non-Slip Dotted Fabric Back · Reinforced Border', origin: 'Mat Mohol BD · Islamic Heritage Edit', image_url: 'assets/products/clean-prayer-mat-emerald.jpg', room_image_url: 'assets/products/clean-prayer-mat-ivory.jpg', sizes_json: [{ label: '80 × 120cm (Single)', price: 890 }, { label: '80 × 120cm (Couple Pack of 2)', price: 1750 }], stock: 75, status: 'published' },
+  { id: 'mm-08', name: 'Crescent & Gold Royal Velvet — Prayer Mat / জায়নামাজ', short_name: 'Crescent Royal Prayer Mat', badge: 'Best Seller', tabs_json: ['bestsellers', 'prayer', 'washable'], category: 'Prayer Mat', style: 'Traditional', color: 'Green', room: 'Bedroom', washable: true, rating: 4.9, reviews: 174, min_price: 850, max_price: 1650, compare_at: null, discount_label: null, thickness: '11mm Plush Velvet', weight: '1,250 g', material: 'Soft Dense Velvet Fabric · Non-Slip Back · Gift-Ready Islamic Arch Pattern', origin: 'Mat Mohol BD · Prayer Edit', image_url: 'assets/products/clean-prayer-mat-crescent.jpg', room_image_url: 'assets/products/clean-prayer-mat-emerald.jpg', sizes_json: [{ label: '80 × 120cm (Single)', price: 850 }, { label: '80 × 120cm (Gift Pair of 2)', price: 1650 }], stock: 54, status: 'published' },
+  { id: 'mm-18', name: 'Ivory & Champagne Gold Plush Velvet — Prayer Mat / জায়নামাজ', short_name: 'Ivory Gold Velvet Prayer Mat', badge: 'New Arrival', tabs_json: ['new', 'prayer', 'washable'], category: 'Prayer Mat', style: 'Scandi', color: 'Cream', room: 'Bedroom', washable: true, rating: 5.0, reviews: 128, min_price: 950, max_price: 1850, compare_at: 1150, discount_label: '17% off', thickness: '13mm Plush Velvet', weight: '1,350 g', material: 'Ivory Plush Velvet with Woven Gold Arch & Soft Cotton Fringes', origin: 'Mat Mohol BD · Luxury Prayer Edit', image_url: 'assets/products/clean-prayer-mat-ivory.jpg', room_image_url: 'assets/products/clean-prayer-mat-emerald.jpg', sizes_json: [{ label: '80 × 120cm (Single)', price: 950 }, { label: '80 × 120cm (Gift Box Pair)', price: 1850 }], stock: 45, status: 'published' },
+  { id: 'mm-09', name: '2-Piece Crystal Velvet Persian — Kitchen Mat Set', short_name: 'Crystal Velvet Kitchen Mat Set', badge: 'Best Seller', tabs_json: ['bestsellers', 'new', 'washable', 'runners'], category: 'Kitchen Mat', style: 'Traditional', color: 'Green', room: 'Kitchen', washable: true, rating: 4.9, reviews: 204, min_price: 950, max_price: 1450, compare_at: 1200, discount_label: '20% off', thickness: '8mm Cushioned', weight: '1,600 gsm', material: 'Crystal Velvet + Cloth · Large 40×120cm + Small 60×40cm · Oil Resistant', origin: 'Mat Mohol BD · Kitchen Collection', image_url: 'assets/products/clean-kitchen-mat-2pc.jpg', room_image_url: 'assets/products/clean-kitchen-mat-modern.jpg', sizes_json: [{ label: '2-Pc Set (40×120 + 60×40cm)', price: 950 }, { label: '2-Pc Deluxe Wide (50×150 + 50×80cm)', price: 1450 }], stock: 66, status: 'published' },
+  { id: 'mm-19', name: '2-Piece Modern Geometric Monochrome — Kitchen Mat Set', short_name: 'Modern Monochrome Kitchen Mat', badge: 'New Arrival', tabs_json: ['new', 'washable', 'runners'], category: 'Kitchen Mat', style: 'Scandi', color: 'Multi', room: 'Kitchen', washable: true, rating: 4.8, reviews: 114, min_price: 990, max_price: 1490, compare_at: null, discount_label: null, thickness: '8mm Anti-Fatigue', weight: '1,550 gsm', material: 'Washable Woven Cotton-Blend Runner + Sink Mat with Non-Slip Backing', origin: 'Mat Mohol BD · Modern Kitchen', image_url: 'assets/products/clean-kitchen-mat-modern.jpg', room_image_url: 'assets/products/clean-kitchen-mat-2pc.jpg', sizes_json: [{ label: '2-Pc Set (40×120 + 60×40cm)', price: 990 }, { label: '2-Pc Extra Long (50×150 + 50×80cm)', price: 1490 }], stock: 50, status: 'published' },
+  { id: 'mm-10', name: '6+1 Crimson Geometric Diatomace — Dining Runner & Placemat Set', short_name: '6+1 Dining Runner & Placemat Set', badge: 'Best Seller', tabs_json: ['bestsellers', 'new', 'washable', 'runners'], category: 'Dining Runner', style: 'Traditional', color: 'Red', room: 'Dining', washable: true, rating: 4.9, reviews: 189, min_price: 1290, max_price: 1890, compare_at: 1600, discount_label: '19% off', thickness: '2.1mm Anti-Slip Rubber', weight: '1,150 g / set', material: 'Imitation Diatomace · Waterproof, Stain-Resistant & Anti-Slip Backing', origin: 'Mat Mohol BD · Dining Decor', image_url: 'assets/products/clean-dining-runner-red.jpg', room_image_url: 'assets/products/clean-dining-runner-striped.jpg', sizes_json: [{ label: '6+1 Set (6× 35×45cm + 1× 35×150cm)', price: 1290 }, { label: '8+1 Large Set (8× 35×45cm + 1× 35×180cm)', price: 1890 }], stock: 48, status: 'published' },
+  { id: 'mm-20', name: 'Handwoven Striped Terracotta & Teal — Dining Table Runner', short_name: 'Striped Woven Dining Runner', badge: 'New Arrival', tabs_json: ['new', 'washable', 'runners'], category: 'Dining Runner', style: 'Scandi', color: 'Multi', room: 'Dining', washable: true, rating: 4.9, reviews: 96, min_price: 890, max_price: 1550, compare_at: 1100, discount_label: '19% off', thickness: '4mm Handloom Cotton', weight: '680 g', material: 'Heavy Loom-Woven Striped Cotton Table Runner · Machine Washable', origin: 'Mat Mohol BD · Table Linen Edit', image_url: 'assets/products/clean-dining-runner-striped.jpg', room_image_url: 'assets/products/clean-dining-runner-red.jpg', sizes_json: [{ label: '35 × 180cm (6-Seater)', price: 890 }, { label: '35 × 240cm (8-Seater)', price: 1250 }, { label: 'Runner + 6 Napkins Set', price: 1550 }], stock: 40, status: 'published' },
+  { id: 'mm-11', name: 'Blooming Tulip Anti-Slip — Welcome Mat (40×60cm)', short_name: 'Blooming Tulip Welcome Mat', badge: '৳330 Deal', tabs_json: ['bestsellers', 'doormats', 'washable'], category: 'Welcome Mat', style: 'Vintage', color: 'Pink', room: 'Hallway', washable: true, rating: 4.9, reviews: 276, min_price: 330, max_price: 950, compare_at: 420, discount_label: '21% off', thickness: '8mm Soft Absorbent', weight: '1,350 gsm', material: 'High-Absorbency Velvet Print · Non-Slip Rubber Base · Easily Rollable', origin: 'Mat Mohol BD · Entryway Edit', image_url: 'assets/products/clean-welcome-mat-tulip.jpg', room_image_url: 'assets/products/clean-floral-doormat-royal.jpg', sizes_json: [{ label: '40 × 60cm (Single)', price: 330 }, { label: '40 × 60cm (Pack of 2)', price: 640 }, { label: '40 × 60cm (Pack of 3)', price: 950 }], stock: 110, status: 'published' },
+  { id: 'mm-12', name: 'Caramel Textured Ribbed Absorbent — Welcome Mat (40×60cm)', short_name: 'Caramel Ribbed Welcome Mat', badge: 'New Arrival', tabs_json: ['new', 'doormats', 'washable'], category: 'Welcome Mat', style: 'Scandi', color: 'Brown', room: 'Hallway', washable: true, rating: 4.8, reviews: 112, min_price: 380, max_price: 740, compare_at: null, discount_label: null, thickness: '10mm Absorbent', weight: '1,550 gsm', material: 'Soft Ribbed Absorbent Microfiber · Non-Slip Grip (4 Colors Available)', origin: 'Mat Mohol BD · RH Home Center', image_url: 'assets/products/clean-welcome-mat-solid.jpg', room_image_url: 'assets/products/clean-welcome-mat-velvet.jpg', sizes_json: [{ label: '40 × 60cm (Single)', price: 380 }, { label: '40 × 60cm (Pack of 2)', price: 740 }], stock: 80, status: 'published' },
+  { id: 'mm-13', name: 'Royal Burgundy Velvet Wide — Welcome Mat (50×80cm)', short_name: 'Royal Velvet Welcome Mat 50×80', badge: 'Best Seller', tabs_json: ['bestsellers', 'doormats', 'washable'], category: 'Welcome Mat', style: 'Traditional', color: 'Red', room: 'Hallway', washable: true, rating: 4.9, reviews: 158, min_price: 550, max_price: 1050, compare_at: 680, discount_label: '19% off', thickness: '9mm Velvet + Cloth', weight: '1,650 gsm', material: 'Plush Velvet + Cloth Royal Border · Non-Slip Base for Main Doors', origin: 'Mat Mohol BD · Direct Import', image_url: 'assets/products/clean-welcome-mat-velvet.jpg', room_image_url: 'assets/products/clean-welcome-mat-solid.jpg', sizes_json: [{ label: '50 × 80cm (Single)', price: 550 }, { label: '50 × 80cm (Pair of 2)', price: 1050 }], stock: 52, status: 'published' },
+  { id: 'mm-14', name: 'Royal Blue Drawing Room — Lifestyle Carpet', short_name: 'Royal Blue Lifestyle Carpet', badge: 'No. 1 Best Seller', tabs_json: ['bestsellers', 'new'], category: 'Lifestyle Carpet', style: 'Traditional', color: 'Blue', room: 'Living Room', washable: true, rating: 5.0, reviews: 229, min_price: 1650, max_price: 4850, compare_at: 2100, discount_label: '21% off', thickness: '11mm Plush Velvet', weight: '2,200 gsm', material: 'Royal Velvet Medallion Pile · Anti-Slip Dot Backing · Drawing Room', origin: 'Mat Mohol BD · Signature Living', image_url: 'assets/products/lifestyle-carpet-blue.jpg', room_image_url: 'assets/products/clean-premium-carpet-crimson.jpg', sizes_json: [{ label: '120 × 170cm', price: 1650 }, { label: '160 × 230cm', price: 2950 }, { label: '200 × 290cm', price: 3950 }, { label: '240 × 330cm', price: 4850 }], stock: 31, status: 'published' },
+  { id: 'mm-15', name: 'Golden Peony Velvet Bedside Runner — Lifestyle Carpet (50×150cm)', short_name: 'Velvet+Felt Bedside Runner', badge: 'New Arrival', tabs_json: ['new', 'runners', 'washable'], category: 'Lifestyle Carpet', style: 'Vintage', color: 'Beige', room: 'Bedroom', washable: true, rating: 4.9, reviews: 141, min_price: 950, max_price: 1850, compare_at: 1150, discount_label: '17% off', thickness: '10mm Velvet + Felt', weight: '1,850 gsm', material: 'Velvet + Felt Fabric with Anti-Slip Dot Coating for Bedrooms & Walkways', origin: 'Mat Mohol BD · Bedroom Edit', image_url: 'assets/products/clean-bedside-runner.jpg', room_image_url: 'assets/products/lifestyle-carpet-blue.jpg', sizes_json: [{ label: '50 × 150cm (Single Side)', price: 950 }, { label: '50 × 150cm (Both Sides Pair)', price: 1850 }], stock: 40, status: 'published' },
+  { id: 'mm-16', name: '7-Piece Floral Patchwork — Round Table Mat Set (6 Round + 1 Runner)', short_name: '7-Pc Floral Round Table Mat Set', badge: 'Best Seller', tabs_json: ['bestsellers', 'new', 'washable'], category: 'Round Table Mat Set', style: 'Vintage', color: 'Green', room: 'Dining', washable: true, rating: 4.9, reviews: 163, min_price: 1350, max_price: 1950, compare_at: 1650, discount_label: '18% off', thickness: '3mm Heat-Safe', weight: '1,100 g / set', material: '6 Circular Floral Patchwork Placemats + 1 Matching Center Runner', origin: 'Mat Mohol BD · Dining Edit', image_url: 'assets/products/round-table-mat-floral.jpg', room_image_url: 'assets/products/clean-round-table-mat-woven.jpg', sizes_json: [{ label: '7-Piece Set (6 Round + 1 Runner)', price: 1350 }, { label: '9-Piece Set (8 Round + 1 Runner)', price: 1950 }], stock: 44, status: 'published' },
+  { id: 'mm-17', name: '6-Piece Braided Golden Woven — Round Table Mat Set', short_name: 'Braided Woven Round Table Mat Set', badge: 'New Arrival', tabs_json: ['new', 'washable'], category: 'Round Table Mat Set', style: 'Scandi', color: 'Beige', room: 'Dining', washable: true, rating: 4.9, reviews: 119, min_price: 1150, max_price: 1790, compare_at: null, discount_label: null, thickness: '4mm Heat-Resistant', weight: '980 g / set', material: '6 Circular Metallic-Gold & Sand Braided Woven Placemats · Wipe-Clean', origin: 'Mat Mohol BD · Dining Edit', image_url: 'assets/products/clean-round-table-mat-woven.jpg', room_image_url: 'assets/products/round-table-mat-floral.jpg', sizes_json: [{ label: 'Set of 4 (38cm Ø)', price: 1150 }, { label: 'Set of 6 (38cm Ø)', price: 1490 }, { label: 'Set of 8 (38cm Ø)', price: 1790 }], stock: 38, status: 'published' }
+];
+
+const SEED_GATEWAYS = [
+  { id: 'cod', name: 'Cash on Delivery (COD)', badge: 'COD', color: '#450e22', enabled: true, mode: 'live', description: 'Pay with cash upon doorstep delivery anywhere in Bangladesh.', config_json: { merchant_note: 'Inspect product in front of delivery rider before paying.', dhaka_fee: 80, outside_dhaka_fee: 150, advance_outside_dhaka: 150 } },
+  { id: 'bkash', name: 'bKash Tokenized Checkout API', badge: 'bKash', color: '#e2136e', enabled: true, mode: 'sandbox', description: 'Official bKash PGW Tokenized Checkout (Sandbox / Live Merchant API).', config_json: { merchant_number: '01406-188995', app_key: '', app_secret: '', username: '', password: '', sandbox_base_url: 'https://tokenized.sandbox.bka.sh/v1.2.0-beta', live_base_url: 'https://tokenized.pay.bka.sh/v1.2.0-beta', callback_url: '/api/payments/callback/bkash' } },
+  { id: 'nagad', name: 'Nagad Checkout API', badge: 'Nagad', color: '#f15a24', enabled: true, mode: 'sandbox', description: 'Nagad Merchant Online Payment API (Sandbox / Live).', config_json: { merchant_id: '', merchant_number: '01406-188995', public_key: '', private_key: '', sandbox_base_url: 'http://sandbox.mynagad.com:10080/remote-payment-gateway-1.0/api/dfs', live_base_url: 'https://api.mynagad.com/api/dfs', callback_url: '/api/payments/callback/nagad' } },
+  { id: 'sslcommerz', name: 'SSLCommerz (Cards · Mobile Banking)', badge: 'SSLCommerz', color: '#0055a5', enabled: true, mode: 'sandbox', description: 'Accept Visa, Mastercard, Amex, Rocket, Upay & BD Banks via SSLCommerz API.', config_json: { store_id: '', store_passwd: '', sandbox_base_url: 'https://sandbox.sslcommerz.com/gwprocess/v4/api.php', live_base_url: 'https://securepay.sslcommerz.com/gwprocess/v4/api.php', ipn_url: '/api/payments/callback/sslcommerz' } },
+  { id: 'stripe', name: 'Stripe International Cards', badge: 'Stripe', color: '#635bff', enabled: false, mode: 'sandbox', description: 'Accept international Visa / Mastercard / Apple Pay in USD & GBP.', config_json: { publishable_key: '', secret_key: '', webhook_secret: '' } }
+];
+
+const SEED_COUPONS = [
+  { code: 'MOHOL20', discount_type: 'percent', amount: 20, min_order: 15000, active: true, usage_count: 12, description: '20% off orders ৳15,000+' },
+  { code: 'WELCOME10', discount_type: 'percent', amount: 10, min_order: 1000, active: true, usage_count: 24, description: '10% off first order ৳1,000+' },
+  { code: 'DHAKAFREE', discount_type: 'fixed', amount: 150, min_order: 1500, active: true, usage_count: 8, description: '৳150 instant delivery discount' }
+];
+
+const SEED_SETTINGS = [
+  { key: 'site_name', value: 'Mat Mohol BD' },
+  { key: 'tagline', value: 'Your Home, Our Care' },
+  { key: 'subtitle', value: 'Premium Rugs & Mats' },
+  { key: 'address', value: 'RH Home Center, Farmgate, Green Road, Dhaka-1205, Bangladesh' },
+  { key: 'address_bn', value: 'আর এইচ হোম সেন্টার, ফার্মগেট, গ্রীন রোড, ঢাকা-১২০৫' },
+  { key: 'phone', value: '01406-188995' },
+  { key: 'whatsapp', value: '8801406188995' },
+  { key: 'email', value: 'info.dkazad80@gmail.com' },
+  { key: 'facebook_url', value: 'https://www.facebook.com/MatMoholBD/' },
+  { key: 'hours', value: 'Always Open' },
+  { key: 'marquee_text', value: '📍 RH Home Center, Farmgate, Green Road, Dhaka-1205 | 📞 Order / WhatsApp: 01406-188995 | Doormats from ৳330 · Carpets from ৳550 · Velvet Prayer Mats | Free Dhaka Delivery on ৳5,000+' },
+  { key: 'green_bar_text', value: 'Mat Mohol BD · Your Home, Our Care' },
+  { key: 'green_bar_highlight', value: 'Hotline & WhatsApp: 01406-188995 · Farmgate, Green Road, Dhaka' },
+  { key: 'free_shipping_min', value: '5000' },
+  { key: 'dhaka_delivery_fee', value: '80' },
+  { key: 'outside_dhaka_fee', value: '150' }
+];
+
+const SEED_ORDERS = [
+  { order_ref: 'MM-2041', customer_name: 'Farhana Akter', phone: '01712-445890', email: 'farhana@example.com', address: 'House 14, Road 6, Dhanmondi, Dhaka', district: 'Dhaka Metro', items_json: [{ productId: 'mm-01', name: 'Crimson Royal Premium Carpet', size: '160 × 230cm', priceBdt: 3250, qty: 1 }, { productId: 'mm-07', name: 'Emerald Velvet Prayer Mat', size: '80 × 120cm (Single)', priceBdt: 890, qty: 2 }], subtotal: 5030, discount: 0, promo_code: '', delivery_fee: 0, total: 5030, payment_method: 'bkash', payment_status: 'paid', transaction_id: 'BKX9482710', order_status: 'Delivered', notes: 'Delivered before 4 PM.' },
+  { order_ref: 'MM-2042', customer_name: 'Rafiqul Islam', phone: '01819-332104', email: 'rafiq@example.com', address: 'Road 11, Block F, Banani, Dhaka', district: 'Dhaka Metro', items_json: [{ productId: 'mm-16', name: '7-Pc Floral Round Table Mat Set', size: '7-Piece Set (6 Round + 1 Runner)', priceBdt: 1350, qty: 1 }, { productId: 'mm-09', name: 'Crystal Velvet Kitchen Mat Set', size: '2-Pc Set (40×120 + 60×40cm)', priceBdt: 950, qty: 1 }], subtotal: 2300, discount: 230, promo_code: 'WELCOME10', delivery_fee: 80, total: 2150, payment_method: 'nagad', payment_status: 'paid', transaction_id: 'NGD7731902', order_status: 'Shipped', notes: 'Steadfast courier dispatched.' },
+  { order_ref: 'MM-2043', customer_name: 'Tasnim Rahman', phone: '01911-889231', email: 'tasnim@example.com', address: 'Sector 7, Uttara, Dhaka', district: 'Dhaka Metro', items_json: [{ productId: 'mm-14', name: 'Royal Blue Lifestyle Carpet', size: '200 × 290cm', priceBdt: 3950, qty: 1 }, { productId: 'mm-11', name: 'Blooming Tulip Welcome Mat', size: '40 × 60cm (Pack of 2)', priceBdt: 640, qty: 1 }], subtotal: 4590, discount: 0, promo_code: '', delivery_fee: 80, total: 4670, payment_method: 'cod', payment_status: 'unpaid', transaction_id: '', order_status: 'Processing', notes: 'Call 30 mins before arrival.' },
+  { order_ref: 'MM-2044', customer_name: 'Mahmudul Hasan', phone: '01674-550129', email: 'mahmud@example.com', address: 'Agrabad C/A, Chattogram', district: 'Chattogram', items_json: [{ productId: 'mm-10', name: '6+1 Dining Runner & Placemat Set', size: '6+1 Set (6× 35×45cm + 1× 35×150cm)', priceBdt: 1290, qty: 2 }], subtotal: 2580, discount: 0, promo_code: '', delivery_fee: 150, total: 2730, payment_method: 'sslcommerz', payment_status: 'paid', transaction_id: 'SSL8812049', order_status: 'Confirmed', notes: 'Paid via Visa card (SSLCommerz).' }
+];
+
+const STATIC_CATALOG_MEDIA = [
+  'clean-premium-carpet-crimson.jpg', 'clean-premium-carpet-royal-gold.jpg', 'clean-premium-carpet-beige-foldable.jpg',
+  'clean-premium-carpet-emerald.jpg', 'clean-floral-doormat-royal.jpg', 'clean-floral-doormat-rose.jpg',
+  'clean-prayer-mat-emerald.jpg', 'clean-prayer-mat-crescent.jpg', 'clean-prayer-mat-ivory.jpg',
+  'clean-kitchen-mat-2pc.jpg', 'clean-kitchen-mat-modern.jpg', 'clean-dining-runner-red.jpg',
+  'clean-dining-runner-striped.jpg', 'clean-welcome-mat-tulip.jpg', 'clean-welcome-mat-solid.jpg',
+  'clean-welcome-mat-velvet.jpg', 'lifestyle-carpet-blue.jpg', 'clean-bedside-runner.jpg',
+  'round-table-mat-floral.jpg', 'clean-round-table-mat-woven.jpg'
+];
+
+async function ensureSeeded() {
+  if (seededOnce) return;
+  const users = await sb('mm_users?select=id&limit=1');
+  if (!users || users.length === 0) {
+    await sb('mm_users', {
+      method: 'POST',
+      body: [{ username: 'admin', display_name: 'Mat Mohol Admin', email: 'info.dkazad80@gmail.com', role: 'administrator', password_hash: hashPassword('matmohol2026') }],
+      prefer: 'resolution=ignore-duplicates'
+    });
+  }
+  const cats = await sb('mm_categories?select=id&limit=1');
+  if (!cats || cats.length === 0) {
+    await sb('mm_categories', { method: 'POST', body: SEED_CATEGORIES, prefer: 'resolution=ignore-duplicates' });
+  }
+  const prods = await sb('mm_products?select=id&limit=1');
+  if (!prods || prods.length === 0) {
+    await sb('mm_products', { method: 'POST', body: SEED_PRODUCTS, prefer: 'resolution=ignore-duplicates' });
+  }
+  const gws = await sb('mm_payment_gateways?select=id&limit=1');
+  if (!gws || gws.length === 0) {
+    await sb('mm_payment_gateways', { method: 'POST', body: SEED_GATEWAYS, prefer: 'resolution=ignore-duplicates' });
+  }
+  const cps = await sb('mm_coupons?select=code&limit=1');
+  if (!cps || cps.length === 0) {
+    await sb('mm_coupons', { method: 'POST', body: SEED_COUPONS, prefer: 'resolution=ignore-duplicates' });
+  }
+  const sets = await sb('mm_settings?select=key&limit=1');
+  if (!sets || sets.length === 0) {
+    await sb('mm_settings', { method: 'POST', body: SEED_SETTINGS, prefer: 'resolution=ignore-duplicates' });
+  }
+  const ords = await sb('mm_orders?select=id&limit=1');
+  if (!ords || ords.length === 0) {
+    await sb('mm_orders', { method: 'POST', body: SEED_ORDERS, prefer: 'resolution=ignore-duplicates' });
+  }
+  seededOnce = true;
+}
+
+/* ---------------- Serializers ---------------- */
+function mapProduct(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    shortName: r.short_name,
+    badge: r.badge,
+    tabs: Array.isArray(r.tabs_json) ? r.tabs_json : [],
+    category: r.category,
+    style: r.style,
+    color: r.color,
+    room: r.room,
+    washable: Boolean(r.washable),
+    rating: Number(r.rating || 4.9),
+    reviews: Number(r.reviews || 0),
+    minPrice: Number(r.min_price),
+    maxPrice: Number(r.max_price),
+    compareAt: r.compare_at ? Number(r.compare_at) : null,
+    discountLabel: r.discount_label,
+    thickness: r.thickness,
+    weight: r.weight,
+    material: r.material,
+    origin: r.origin,
+    imageUrl: r.image_url,
+    roomImageUrl: r.room_image_url || r.image_url,
+    sizes: Array.isArray(r.sizes_json) ? r.sizes_json : [],
+    stock: Number(r.stock || 0),
+    status: r.status || 'published',
+    createdAt: (r.created_at || '').replace('T', ' ').slice(0, 19),
+    updatedAt: (r.updated_at || '').replace('T', ' ').slice(0, 19)
+  };
+}
+
+function mapOrder(r) {
+  return {
+    id: r.id,
+    orderRef: r.order_ref,
+    customerName: r.customer_name,
+    phone: r.phone,
+    email: r.email || '',
+    address: r.address,
+    district: r.district,
+    items: Array.isArray(r.items_json) ? r.items_json : [],
+    subtotal: Number(r.subtotal),
+    discount: Number(r.discount || 0),
+    promoCode: r.promo_code || '',
+    deliveryFee: Number(r.delivery_fee || 0),
+    total: Number(r.total),
+    paymentMethod: r.payment_method,
+    paymentStatus: r.payment_status,
+    transactionId: r.transaction_id || '',
+    orderStatus: r.order_status,
+    notes: r.notes || '',
+    createdAt: (r.created_at || '').replace('T', ' ').slice(0, 19),
+    updatedAt: (r.updated_at || '').replace('T', ' ').slice(0, 19)
+  };
+}
+
+function mapGateway(r, includeSecrets = false) {
+  let cfg = r.config_json || {};
+  if (!includeSecrets) {
+    const pub = {};
+    for (const k of ['merchant_number', 'merchant_note', 'dhaka_fee', 'outside_dhaka_fee', 'advance_outside_dhaka', 'publishable_key']) {
+      if (k in cfg) pub[k] = cfg[k];
+    }
+    cfg = pub;
+  }
+  return {
+    id: r.id,
+    name: r.name,
+    badge: r.badge,
+    color: r.color,
+    enabled: Boolean(r.enabled),
+    mode: r.mode,
+    description: r.description,
+    config: cfg,
+    updatedAt: (r.updated_at || '').replace('T', ' ').slice(0, 19)
+  };
+}
+
+async function getSettingsObj() {
+  const rows = await sb('mm_settings?select=key,value');
+  const out = {};
+  for (const r of rows || []) out[r.key] = r.value;
+  return out;
+}
+
+async function getAuthUser(req) {
+  const auth = req.headers.authorization || '';
+  if (!auth.startsWith('Bearer ')) return null;
+  const token = auth.slice(7).trim();
+  if (!token) return null;
+  const nowSec = Date.now() / 1000;
+  const sessions = await sb(`mm_sessions?token=eq.${encodeURIComponent(token)}&expires_at=gt.${nowSec}&limit=1`);
+  if (!sessions || !sessions.length) return null;
+  const users = await sb(`mm_users?id=eq.${sessions[0].user_id}&limit=1`);
+  return users && users[0] ? users[0] : null;
+}
+
+/* ---------------- Payment Initiation (Live API or Sandbox Fallback) ---------------- */
+async function initiatePayment(gw, order, originUrl) {
+  const gid = gw.id;
+  const cfg = gw.config_json || {};
+  if (gid === 'cod') return { flow: 'cod', status: 'confirmed' };
+
+  if (gid === 'sslcommerz' && cfg.store_id && cfg.store_passwd) {
+    const endpoint = gw.mode === 'live' ? cfg.live_base_url : cfg.sandbox_base_url;
+    try {
+      const params = new URLSearchParams({
+        store_id: cfg.store_id,
+        store_passwd: cfg.store_passwd,
+        total_amount: String(order.total),
+        currency: 'BDT',
+        tran_id: order.orderRef,
+        success_url: `${originUrl}/api/payments/callback/sslcommerz?status=success&ref=${order.orderRef}`,
+        fail_url: `${originUrl}/api/payments/callback/sslcommerz?status=fail&ref=${order.orderRef}`,
+        cancel_url: `${originUrl}/api/payments/callback/sslcommerz?status=cancel&ref=${order.orderRef}`,
+        cus_name: order.customerName,
+        cus_email: order.email || 'customer@matmoholbd.com',
+        cus_add1: order.address,
+        cus_city: order.district,
+        cus_country: 'Bangladesh',
+        cus_phone: order.phone,
+        shipping_method: 'Courier',
+        product_name: order.items.map((i) => i.name).join(', ').slice(0, 200),
+        product_category: 'Home Decor',
+        product_profile: 'physical-goods'
+      });
+      const r = await fetch(endpoint, { method: 'POST', body: params });
+      const data = await r.json();
+      if (data.status === 'SUCCESS' && data.GatewayPageURL) {
+        return { flow: 'redirect', gatewayUrl: data.GatewayPageURL, provider: 'sslcommerz' };
+      }
+    } catch {}
+  }
+
+  if (gid === 'bkash' && cfg.app_key && cfg.app_secret && cfg.username && cfg.password) {
+    const base = (gw.mode === 'live' ? cfg.live_base_url : cfg.sandbox_base_url).replace(/\/+$/, '');
+    try {
+      const gRes = await fetch(`${base}/tokenized/checkout/token/grant`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', username: cfg.username, password: cfg.password },
+        body: JSON.stringify({ app_key: cfg.app_key, app_secret: cfg.app_secret })
+      });
+      const gData = await gRes.json();
+      if (gData.id_token) {
+        const cRes = await fetch(`${base}/tokenized/checkout/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: gData.id_token, 'X-APP-Key': cfg.app_key },
+          body: JSON.stringify({
+            mode: '0011',
+            payerReference: order.phone,
+            callbackURL: `${originUrl}/api/payments/callback/bkash?ref=${order.orderRef}`,
+            amount: String(order.total),
+            currency: 'BDT',
+            intent: 'sale',
+            merchantInvoiceNumber: order.orderRef
+          })
+        });
+        const cData = await cRes.json();
+        if (cData.bkashURL) {
+          return { flow: 'redirect', gatewayUrl: cData.bkashURL, provider: 'bkash' };
+        }
+      }
+    } catch {}
+  }
+
+  return {
+    flow: 'sandbox_modal',
+    provider: gid,
+    providerName: gw.name,
+    mode: gw.mode,
+    merchantNumber: cfg.merchant_number || '01406-188995'
+  };
+}
+
+/* ---------------- Main Vercel Serverless Handler ---------------- */
+module.exports = async function handler(req, res) {
+  try {
+    const urlObj = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
+    const path = urlObj.pathname;
+    const method = req.method.toUpperCase();
+    const originUrl = `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host || 'localhost'}`;
+
+    if (method === 'OPTIONS') {
+      res.statusCode = 204;
+      return res.end();
+    }
+
+    await ensureSeeded();
+
+    /* ---- PUBLIC ENDPOINTS ---- */
+    if (method === 'GET' && path === '/api/storefront') {
+      const [settings, cats, prods, gws, cps] = await Promise.all([
+        getSettingsObj(),
+        sb('mm_categories?select=*&order=sort_order.asc,id.asc'),
+        sb('mm_products?select=*&status=eq.published&order=created_at.desc,id.asc'),
+        sb('mm_payment_gateways?select=*&enabled=eq.true&order=id.asc'),
+        sb('mm_coupons?select=*&active=eq.true')
+      ]);
+      return sendJson(res, {
+        settings,
+        categories: (cats || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug, subtitle: c.subtitle, imageUrl: c.image_url, sortOrder: c.sort_order })),
+        products: (prods || []).map(mapProduct),
+        paymentGateways: (gws || []).map((g) => mapGateway(g, false)),
+        coupons: (cps || []).map((c) => ({ code: c.code, type: c.discount_type, amount: c.amount, minOrder: c.min_order, description: c.description }))
+      });
+    }
+
+    if (method === 'GET' && path === '/api/orders/track') {
+      const q = (urlObj.searchParams.get('q') || urlObj.searchParams.get('ref') || '').trim();
+      if (!q) return sendJson(res, { error: 'Provide order reference or phone.' }, 400);
+      const rows = await sb(`mm_orders?select=*&or=(order_ref.ilike.${encodeURIComponent(q)},phone.ilike.*${encodeURIComponent(q)}*)&order=id.desc&limit=5`);
+      return sendJson(res, { orders: (rows || []).map(mapOrder) });
+    }
+
+    if (method === 'GET' && path.startsWith('/api/payments/callback/')) {
+      const ref = (urlObj.searchParams.get('ref') || '').trim();
+      const status = (urlObj.searchParams.get('status') || 'success').toLowerCase();
+      if (ref && status === 'success') {
+        await sb(`mm_orders?order_ref=eq.${encodeURIComponent(ref)}`, {
+          method: 'PATCH',
+          body: { payment_status: 'paid', order_status: 'Confirmed', updated_at: new Date().toISOString() }
+        });
+      }
+      res.statusCode = 302;
+      res.setHeader('Location', `/?order_paid=${encodeURIComponent(ref)}&status=${status}`);
+      return res.end();
+    }
+
+    if (method === 'POST' && path === '/api/coupons/validate') {
+      const body = await readBody(req);
+      const code = (body.code || '').trim().toUpperCase();
+      const subtotal = Number(body.subtotal || 0);
+      const rows = await sb(`mm_coupons?code=eq.${encodeURIComponent(code)}&active=eq.true&limit=1`);
+      if (!rows || !rows.length) return sendJson(res, { valid: false, error: 'Invalid or expired coupon code.' }, 400);
+      const c = rows[0];
+      if (subtotal < c.min_order) return sendJson(res, { valid: false, error: `Minimum order of ৳${c.min_order.toLocaleString()} required for ${c.code}.` }, 400);
+      const discount = c.discount_type === 'percent' ? Math.round(subtotal * (c.amount / 100)) : Math.min(subtotal, c.amount);
+      return sendJson(res, { valid: true, code: c.code, discountType: c.discount_type, amount: c.amount, discount, description: c.description });
+    }
+
+    if (method === 'POST' && path === '/api/orders') {
+      const body = await readBody(req);
+      const name = (body.customerName || '').trim();
+      const phone = (body.phone || '').trim();
+      const address = (body.address || '').trim();
+      const district = (body.district || 'Dhaka Metro').trim();
+      const email = (body.email || '').trim();
+      const items = Array.isArray(body.items) ? body.items : [];
+      let paymentMethod = (body.paymentMethod || 'cod').trim().toLowerCase();
+      let promoCode = (body.promoCode || '').trim().toUpperCase();
+      if (!name || !phone || !address || !items.length) {
+        return sendJson(res, { error: 'Name, phone, address, and items are required.' }, 400);
+      }
+
+      const settings = await getSettingsObj();
+      const subtotal = items.reduce((s, i) => s + Number(i.priceBdt || 0) * Number(i.qty || 1), 0);
+      let discount = 0;
+      if (promoCode) {
+        const cps = await sb(`mm_coupons?code=eq.${encodeURIComponent(promoCode)}&active=eq.true&limit=1`);
+        if (cps && cps.length && subtotal >= cps[0].min_order) {
+          const c = cps[0];
+          discount = c.discount_type === 'percent' ? Math.round(subtotal * (c.amount / 100)) : Math.min(subtotal, c.amount);
+          await sb(`mm_coupons?code=eq.${encodeURIComponent(c.code)}`, { method: 'PATCH', body: { usage_count: (c.usage_count || 0) + 1 } });
+        } else {
+          promoCode = '';
+        }
+      }
+
+      const freeMin = Number(settings.free_shipping_min || 5000);
+      const isDhaka = district.toLowerCase().includes('dhaka');
+      const deliveryFee = isDhaka && subtotal >= freeMin ? 0 : (isDhaka ? Number(settings.dhaka_delivery_fee || 80) : Number(settings.outside_dhaka_fee || 150));
+      const total = Math.max(0, subtotal - discount + deliveryFee);
+      const orderRef = `MM-${Math.floor(1000 + Math.random() * 8999)}`;
+
+      let gws = await sb(`mm_payment_gateways?id=eq.${encodeURIComponent(paymentMethod)}&limit=1`);
+      if (!gws || !gws.length) {
+        gws = await sb('mm_payment_gateways?id=eq.cod&limit=1');
+        paymentMethod = 'cod';
+      }
+      const gw = gws[0];
+      const orderStatus = paymentMethod === 'cod' ? 'Confirmed' : 'Pending';
+
+      const inserted = await sb('mm_orders', {
+        method: 'POST',
+        prefer: 'return=representation',
+        body: [{
+          order_ref: orderRef,
+          customer_name: name,
+          phone,
+          email,
+          address,
+          district,
+          items_json: items,
+          subtotal,
+          discount,
+          promo_code: promoCode,
+          delivery_fee: deliveryFee,
+          total,
+          payment_method: paymentMethod,
+          payment_status: 'unpaid',
+          transaction_id: '',
+          order_status: orderStatus,
+          notes: (body.notes || '').trim()
+        }]
+      });
+
+      const orderObj = mapOrder(inserted[0]);
+      const payment = await initiatePayment(gw, orderObj, originUrl);
+      return sendJson(res, { order: orderObj, payment }, 201);
+    }
+
+    if (method === 'POST' && path === '/api/payments/confirm') {
+      const body = await readBody(req);
+      const orderRef = (body.orderRef || '').trim();
+      if (!orderRef) return sendJson(res, { error: 'Missing orderRef.' }, 400);
+      const rows = await sb(`mm_orders?order_ref=eq.${encodeURIComponent(orderRef)}&limit=1`);
+      if (!rows || !rows.length) return sendJson(res, { error: 'Order not found.' }, 404);
+      const row = rows[0];
+      const trxId = (body.transactionId || '').trim() || `${row.payment_method.slice(0, 3).toUpperCase()}${Math.floor(1000000 + Math.random() * 8999999)}`;
+      const payer = (body.payerNumber || '').trim();
+      const notes = `${row.notes || ''}${payer ? ` | Paid via ${row.payment_method.toUpperCase()} (${payer})` : ''}`.replace(/^ \| /, '');
+      const updated = await sb(`mm_orders?order_ref=eq.${encodeURIComponent(orderRef)}`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: { payment_status: 'paid', order_status: 'Confirmed', transaction_id: trxId, notes, updated_at: new Date().toISOString() }
+      });
+      return sendJson(res, { ok: true, order: mapOrder(updated[0]) });
+    }
+
+    /* ---- ADMIN AUTH ---- */
+    if (method === 'POST' && path === '/api/admin/login') {
+      const body = await readBody(req);
+      const username = (body.username || '').trim();
+      const password = body.password || '';
+      const users = await sb(`mm_users?or=(username.eq.${encodeURIComponent(username)},email.eq.${encodeURIComponent(username)})&limit=1`);
+      if (!users || !users.length || !verifyPassword(password, users[0].password_hash)) {
+        return sendJson(res, { error: 'Invalid username or password.' }, 401);
+      }
+      const user = users[0];
+      const token = crypto.randomBytes(32).toString('base64url');
+      const expiresAt = Date.now() / 1000 + 7 * 86400;
+      await sb('mm_sessions', { method: 'POST', body: [{ token, user_id: user.id, expires_at: expiresAt }] });
+      return sendJson(res, {
+        token,
+        user: { id: user.id, username: user.username, displayName: user.display_name, email: user.email, role: user.role }
+      });
+    }
+
+    if (method === 'POST' && path === '/api/admin/logout') {
+      const auth = req.headers.authorization || '';
+      if (auth.startsWith('Bearer ')) {
+        await sb(`mm_sessions?token=eq.${encodeURIComponent(auth.slice(7).trim())}`, { method: 'DELETE' });
+      }
+      return sendJson(res, { ok: true });
+    }
+
+    /* ---- PROTECTED ADMIN ROUTES ---- */
+    const adminUser = await getAuthUser(req);
+    if (!adminUser) return sendJson(res, { error: 'Unauthorized. Please log in to Mat Mohol Admin.' }, 401);
+
+    if (method === 'GET' && path === '/api/admin/me') {
+      return sendJson(res, { user: { id: adminUser.id, username: adminUser.username, displayName: adminUser.display_name, email: adminUser.email, role: adminUser.role } });
+    }
+
+    if (method === 'GET' && path === '/api/admin/dashboard') {
+      const [orderRows, prodRows] = await Promise.all([
+        sb('mm_orders?select=*&order=id.desc'),
+        sb('mm_products?select=*')
+      ]);
+      const orders = (orderRows || []).map(mapOrder);
+      const products = (prodRows || []).map(mapProduct);
+      const totalRevenue = orders.filter((o) => o.orderStatus !== 'Cancelled').reduce((s, o) => s + o.total, 0);
+      const paidRevenue = orders.filter((o) => o.paymentStatus === 'paid').reduce((s, o) => s + o.total, 0);
+      const pendingOrders = orders.filter((o) => o.orderStatus === 'Pending' || o.orderStatus === 'Processing').length;
+      const lowStock = products.filter((p) => p.stock <= 15);
+      const uniqueCustomers = new Set(orders.map((o) => o.phone)).size;
+
+      const daily = {};
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+        daily[d] = { date: d, revenue: 0, orders: 0 };
+      }
+      for (const o of orders) {
+        const day = (o.createdAt || '').slice(0, 10);
+        if (daily[day] && o.orderStatus !== 'Cancelled') {
+          daily[day].revenue += o.total;
+          daily[day].orders += 1;
+        }
+      }
+      const categoryCounts = {};
+      for (const p of products) categoryCounts[p.category] = (categoryCounts[p.category] || 0) + 1;
+
+      return sendJson(res, {
+        kpis: { totalRevenue, paidRevenue, totalOrders: orders.length, pendingOrders, totalProducts: products.length, lowStockCount: lowStock.length, totalCustomers: uniqueCustomers },
+        dailySales: Object.values(daily),
+        categoryCounts,
+        recentOrders: orders.slice(0, 8),
+        lowStockProducts: lowStock.slice(0, 5)
+      });
+    }
+
+    if (method === 'GET' && path === '/api/admin/products') {
+      const rows = await sb('mm_products?select=*&order=updated_at.desc,id.asc');
+      return sendJson(res, { products: (rows || []).map(mapProduct) });
+    }
+
+    if (method === 'POST' && path === '/api/admin/products') {
+      const b = await readBody(req);
+      const pid = (b.id || `mm-${crypto.randomBytes(3).toString('hex')}`).trim();
+      const sizes = Array.isArray(b.sizes) && b.sizes.length ? b.sizes : [{ label: 'Standard', price: Number(b.minPrice || 500) }];
+      const prices = sizes.map((s) => Number(s.price || 0)).filter((x) => x > 0);
+      const inserted = await sb('mm_products', {
+        method: 'POST',
+        prefer: 'return=representation',
+        body: [{
+          id: pid,
+          name: (b.name || 'Untitled Product').trim(),
+          short_name: (b.shortName || b.name || 'Product').trim(),
+          badge: b.badge || null,
+          tabs_json: b.tabs || ['new'],
+          category: b.category || 'Premium Carpet',
+          style: b.style || 'Traditional',
+          color: b.color || 'Multi',
+          room: b.room || 'Living Room',
+          washable: b.washable !== false,
+          rating: Number(b.rating || 4.9),
+          reviews: Number(b.reviews || 12),
+          min_price: Math.min(...prices),
+          max_price: Math.max(...prices),
+          compare_at: b.compareAt ? Number(b.compareAt) : null,
+          discount_label: b.discountLabel || null,
+          thickness: b.thickness || '10mm',
+          weight: b.weight || '1,500 gsm',
+          material: b.material || 'Premium Velvet + Anti-Slip Base',
+          origin: b.origin || 'Mat Mohol BD',
+          image_url: b.imageUrl || 'assets/products/clean-premium-carpet-crimson.jpg',
+          room_image_url: b.roomImageUrl || b.imageUrl || 'assets/products/lifestyle-carpet-blue.jpg',
+          sizes_json: sizes,
+          stock: Number(b.stock || 50),
+          status: b.status || 'published'
+        }]
+      });
+      return sendJson(res, { product: mapProduct(inserted[0]) }, 201);
+    }
+
+    if (method === 'PUT' && path.startsWith('/api/admin/products/')) {
+      const pid = decodeURIComponent(path.split('/api/admin/products/')[1]);
+      const b = await readBody(req);
+      const sizes = Array.isArray(b.sizes) && b.sizes.length ? b.sizes : undefined;
+      const patch = {
+        name: b.name,
+        short_name: b.shortName,
+        badge: b.badge,
+        tabs_json: b.tabs,
+        category: b.category,
+        style: b.style,
+        color: b.color,
+        room: b.room,
+        washable: b.washable,
+        compare_at: b.compareAt ? Number(b.compareAt) : null,
+        discount_label: b.discountLabel,
+        material: b.material,
+        image_url: b.imageUrl,
+        stock: Number(b.stock),
+        status: b.status,
+        updated_at: new Date().toISOString()
+      };
+      if (sizes) {
+        const prices = sizes.map((s) => Number(s.price || 0)).filter((x) => x > 0);
+        patch.sizes_json = sizes;
+        patch.min_price = Math.min(...prices);
+        patch.max_price = Math.max(...prices);
+      }
+      Object.keys(patch).forEach((k) => patch[k] === undefined && delete patch[k]);
+      const updated = await sb(`mm_products?id=eq.${encodeURIComponent(pid)}`, { method: 'PATCH', prefer: 'return=representation', body: patch });
+      return sendJson(res, { product: mapProduct(updated[0]) });
+    }
+
+    if (method === 'DELETE' && path.startsWith('/api/admin/products/')) {
+      const pid = decodeURIComponent(path.split('/api/admin/products/')[1]);
+      await sb(`mm_products?id=eq.${encodeURIComponent(pid)}`, { method: 'DELETE' });
+      return sendJson(res, { ok: true });
+    }
+
+    if (method === 'GET' && path === '/api/admin/categories') {
+      const [cats, prods] = await Promise.all([
+        sb('mm_categories?select=*&order=sort_order.asc,id.asc'),
+        sb('mm_products?select=category')
+      ]);
+      const counts = {};
+      for (const p of prods || []) counts[p.category] = (counts[p.category] || 0) + 1;
+      return sendJson(res, {
+        categories: (cats || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug, subtitle: c.subtitle, imageUrl: c.image_url, sortOrder: c.sort_order, productCount: counts[c.name] || 0 }))
+      });
+    }
+
+    if (method === 'POST' && path === '/api/admin/categories') {
+      const b = await readBody(req);
+      const name = (b.name || '').trim();
+      if (!name) return sendJson(res, { error: 'Category name is required.' }, 400);
+      await sb('mm_categories', { method: 'POST', body: [{ name, slug: name, subtitle: b.subtitle || '', image_url: b.imageUrl || 'assets/products/clean-premium-carpet-crimson.jpg', sort_order: 99 }] });
+      return sendJson(res, { ok: true, name }, 201);
+    }
+
+    if (method === 'DELETE' && path.startsWith('/api/admin/categories/')) {
+      const cid = path.split('/api/admin/categories/')[1];
+      await sb(`mm_categories?id=eq.${encodeURIComponent(cid)}`, { method: 'DELETE' });
+      return sendJson(res, { ok: true });
+    }
+
+    if (method === 'GET' && path === '/api/admin/orders') {
+      const rows = await sb('mm_orders?select=*&order=id.desc');
+      return sendJson(res, { orders: (rows || []).map(mapOrder) });
+    }
+
+    if (method === 'PUT' && path.startsWith('/api/admin/orders/')) {
+      const oid = decodeURIComponent(path.split('/api/admin/orders/')[1]);
+      const b = await readBody(req);
+      const patch = { updated_at: new Date().toISOString() };
+      if (b.orderStatus !== undefined) patch.order_status = b.orderStatus;
+      if (b.paymentStatus !== undefined) patch.payment_status = b.paymentStatus;
+      if (b.transactionId !== undefined) patch.transaction_id = b.transactionId;
+      if (b.notes !== undefined) patch.notes = b.notes;
+      const updated = await sb(`mm_orders?order_ref=eq.${encodeURIComponent(oid)}`, { method: 'PATCH', prefer: 'return=representation', body: patch });
+      return sendJson(res, { order: mapOrder(updated[0]) });
+    }
+
+    if (method === 'DELETE' && path.startsWith('/api/admin/orders/')) {
+      const oid = decodeURIComponent(path.split('/api/admin/orders/')[1]);
+      await sb(`mm_orders?order_ref=eq.${encodeURIComponent(oid)}`, { method: 'DELETE' });
+      return sendJson(res, { ok: true });
+    }
+
+    if (method === 'GET' && path === '/api/admin/payments') {
+      const rows = await sb('mm_payment_gateways?select=*&order=id.asc');
+      return sendJson(res, { gateways: (rows || []).map((g) => mapGateway(g, true)) });
+    }
+
+    if (method === 'PUT' && path.startsWith('/api/admin/payments/')) {
+      const gid = decodeURIComponent(path.split('/api/admin/payments/')[1]);
+      const b = await readBody(req);
+      const existing = await sb(`mm_payment_gateways?id=eq.${encodeURIComponent(gid)}&limit=1`);
+      if (!existing || !existing.length) return sendJson(res, { error: 'Gateway not found.' }, 404);
+      const mergedCfg = { ...(existing[0].config_json || {}), ...(b.config || {}) };
+      const updated = await sb(`mm_payment_gateways?id=eq.${encodeURIComponent(gid)}`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: { enabled: Boolean(b.enabled), mode: b.mode || existing[0].mode, config_json: mergedCfg, updated_at: new Date().toISOString() }
+      });
+      return sendJson(res, { gateway: mapGateway(updated[0], true) });
+    }
+
+    if (method === 'POST' && path === '/api/admin/payments/test') {
+      const b = await readBody(req);
+      const gid = (b.id || '').trim();
+      const rows = await sb(`mm_payment_gateways?id=eq.${encodeURIComponent(gid)}&limit=1`);
+      if (!rows || !rows.length) return sendJson(res, { error: 'Gateway not found.' }, 404);
+      const gw = rows[0];
+      const cfg = gw.config_json || {};
+      if (gid === 'cod') return sendJson(res, { ok: true, message: 'Cash on Delivery is active and ready.' });
+      if (gid === 'bkash') {
+        const missing = ['app_key', 'app_secret', 'username', 'password'].filter((k) => !cfg[k]);
+        return sendJson(res, { ok: true, message: missing.length ? `Sandbox Simulator Ready. Add ${missing.join(', ')} for live bKash API.` : `bKash (${gw.mode.toUpperCase()}) credentials saved & ready.` });
+      }
+      if (gid === 'sslcommerz') {
+        return sendJson(res, { ok: true, message: (!cfg.store_id || !cfg.store_passwd) ? 'Sandbox Simulator Ready. Add Store ID & Password for live SSLCommerz.' : `SSLCommerz (${gw.mode.toUpperCase()}) Store '${cfg.store_id}' ready.` });
+      }
+      if (gid === 'nagad') {
+        return sendJson(res, { ok: true, message: (!cfg.merchant_id || !cfg.private_key) ? 'Sandbox Simulator Ready. Add Merchant ID & RSA Keys for live Nagad.' : `Nagad (${gw.mode.toUpperCase()}) Merchant '${cfg.merchant_id}' configured.` });
+      }
+      if (gid === 'stripe') {
+        return sendJson(res, { ok: true, message: (!cfg.publishable_key || !cfg.secret_key) ? 'Sandbox Simulator Ready. Add pk_/sk_ keys for live Stripe.' : `Stripe (${gw.mode.toUpperCase()}) keys configured.` });
+      }
+      return sendJson(res, { ok: true, message: 'Gateway verified.' });
+    }
+
+    if (method === 'GET' && path === '/api/admin/coupons') {
+      const rows = await sb('mm_coupons?select=*&order=code.asc');
+      return sendJson(res, {
+        coupons: (rows || []).map((c) => ({ code: c.code, discountType: c.discount_type, amount: c.amount, minOrder: c.min_order, active: Boolean(c.active), usageCount: c.usage_count, description: c.description }))
+      });
+    }
+
+    if (method === 'POST' && path === '/api/admin/coupons') {
+      const b = await readBody(req);
+      const code = (b.code || '').trim().toUpperCase();
+      if (!code) return sendJson(res, { error: 'Code required.' }, 400);
+      await sb('mm_coupons', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates',
+        body: [{ code, discount_type: b.discountType || 'percent', amount: Number(b.amount || 10), min_order: Number(b.minOrder || 0), active: b.active !== false, description: b.description || '' }]
+      });
+      return sendJson(res, { ok: true, code }, 201);
+    }
+
+    if (method === 'DELETE' && path.startsWith('/api/admin/coupons/')) {
+      const code = decodeURIComponent(path.split('/api/admin/coupons/')[1]).toUpperCase();
+      await sb(`mm_coupons?code=eq.${encodeURIComponent(code)}`, { method: 'DELETE' });
+      return sendJson(res, { ok: true });
+    }
+
+    if (method === 'GET' && path === '/api/admin/customers') {
+      const rows = await sb('mm_orders?select=*&order=id.desc');
+      const map = {};
+      for (const r of rows || []) {
+        const k = (r.phone || '').trim();
+        if (!map[k]) {
+          map[k] = { name: r.customer_name, phone: r.phone, email: r.email || '', address: r.address, district: r.district, orderCount: 0, totalSpent: 0, lastOrder: r.created_at };
+        }
+        map[k].orderCount += 1;
+        if (r.order_status !== 'Cancelled') map[k].totalSpent += Number(r.total || 0);
+      }
+      return sendJson(res, { customers: Object.values(map) });
+    }
+
+    if (method === 'GET' && path === '/api/admin/media') {
+      const media = STATIC_CATALOG_MEDIA.map((name) => ({ name, url: `assets/products/${name}`, source: 'catalog' }));
+      try {
+        const listRes = await fetch(`${SUPABASE_URL}/storage/v1/object/list/mm-media`, {
+          method: 'POST',
+          headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ limit: 100, offset: 0, sortBy: { column: 'created_at', order: 'desc' } })
+        });
+        const uploaded = await listRes.json();
+        if (Array.isArray(uploaded)) {
+          for (const f of uploaded) {
+            if (f.name && !f.name.startsWith('.')) {
+              media.unshift({ name: f.name, url: `${SUPABASE_URL}/storage/v1/object/public/mm-media/${encodeURIComponent(f.name)}`, source: 'uploads' });
+            }
+          }
+        }
+      } catch {}
+      return sendJson(res, { media });
+    }
+
+    if (method === 'POST' && path === '/api/admin/media/upload') {
+      const b = await readBody(req);
+      const safe = (b.filename || `img_${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const uniqueName = `${Date.now()}_${safe}`;
+      const dataUrl = b.dataUrl || '';
+      const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+      const contentType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const rawB64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const buf = Buffer.from(rawB64, 'base64');
+      const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/mm-media/${encodeURIComponent(uniqueName)}`, {
+        method: 'POST',
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': contentType, 'x-upsert': 'true' },
+        body: buf
+      });
+      if (!upRes.ok) return sendJson(res, { error: 'Supabase Storage upload failed.' }, 500);
+      return sendJson(res, { ok: true, name: uniqueName, url: `${SUPABASE_URL}/storage/v1/object/public/mm-media/${encodeURIComponent(uniqueName)}` }, 201);
+    }
+
+    if (method === 'DELETE' && path.startsWith('/api/admin/media/')) {
+      const fname = decodeURIComponent(path.split('/api/admin/media/')[1]);
+      await fetch(`${SUPABASE_URL}/storage/v1/object/mm-media/${encodeURIComponent(fname)}`, {
+        method: 'DELETE',
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` }
+      });
+      return sendJson(res, { ok: true });
+    }
+
+    if (method === 'GET' && path === '/api/admin/settings') {
+      return sendJson(res, { settings: await getSettingsObj() });
+    }
+
+    if (method === 'PUT' && path === '/api/admin/settings') {
+      const b = await readBody(req);
+      const rows = Object.entries(b).map(([key, value]) => ({ key: String(key), value: String(value) }));
+      await sb('mm_settings', { method: 'POST', prefer: 'resolution=merge-duplicates', body: rows });
+      return sendJson(res, { settings: await getSettingsObj() });
+    }
+
+    if (method === 'POST' && path === '/api/admin/password') {
+      const b = await readBody(req);
+      if (!verifyPassword(b.currentPassword || '', adminUser.password_hash)) {
+        return sendJson(res, { error: 'Current password is incorrect.' }, 400);
+      }
+      if ((b.newPassword || '').length < 6) return sendJson(res, { error: 'New password must be at least 6 characters.' }, 400);
+      await sb(`mm_users?id=eq.${adminUser.id}`, { method: 'PATCH', body: { password_hash: hashPassword(b.newPassword) } });
+      return sendJson(res, { ok: true, message: 'Admin password updated in Supabase!' });
+    }
+
+    return sendJson(res, { error: 'API route not found.' }, 404);
+  } catch (err) {
+    console.error('[MatMohol API Error]', err);
+    return sendJson(res, { error: err.message || 'Internal server error' }, 500);
+  }
+};

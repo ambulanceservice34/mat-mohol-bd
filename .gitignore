@@ -1,0 +1,12 @@
+.env
+.env.local
+.env*.local
+.vercel
+mat_mohol_bd.db
+mat_mohol_bd.db-wal
+mat_mohol_bd.db-shm
+node_modules
+__pycache__
+*.pyc
+.DS_Store
+Thumbs.db

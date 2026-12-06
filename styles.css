@@ -1,0 +1,285 @@
+/* Mat Mohol BD — Editorial Rug Storefront Styles */
+:root {
+  --mm-burgundy: #450e22;
+  --mm-burgundy-hover: #5e1530;
+  --mm-forest: #24412f;
+  --mm-gold: #c9a96e;
+  --mm-rose: #8c5b6a;
+  --mm-mauve: #9d6677;
+  --mm-border-rose: #d3a9b3;
+  --mm-blush: #f7f2f2;
+  --mm-blush-soft: #f5edf0;
+  --mm-peach: #fbe9e4;
+  --mm-field: #f2f2f2;
+  --mm-slate-card: #bec9cb;
+  --mm-petrol: #143e4f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'Work Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color: #111111;
+  background-color: #ffffff;
+}
+
+body {
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom scrollbar hiding for horizontal carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Infinite smooth announcement marquee */
+@keyframes mm-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.mm-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: mm-marquee 30s linear infinite;
+}
+
+.mm-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Pill CTA button matching Kukoon Spline Sans Mono style */
+.mm-pill-btn {
+  font-family: 'Spline Sans Mono', ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-radius: 9999px;
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mm-pill-btn:hover {
+  background-color: var(--mm-burgundy-hover);
+  transform: translateY(-1px);
+}
+
+/* Vertical Get 20% Off tab pinned to left edge */
+.mm-vertical-tab {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  border: 1px solid rgba(201, 169, 110, 0.75);
+  border-left: none;
+}
+
+/* Tab underline states */
+.mm-tab-btn {
+  position: relative;
+  padding-bottom: 12px;
+  color: #555555;
+  transition: color 0.2s ease;
+}
+
+.mm-tab-btn:hover {
+  color: #111111;
+}
+
+.mm-tab-btn.active {
+  color: #111111;
+  font-weight: 500;
+}
+
+.mm-tab-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background-color: #111111;
+  border-radius: 2px;
+}
+
+/* Mega menu animation */
+.mm-mega-menu {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+}
+
+.mm-nav-group:hover .mm-mega-menu,
+.mm-nav-group:focus-within .mm-mega-menu,
+.mm-mega-menu.open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+/* Carousel dot states */
+.mm-dot {
+  height: 7px;
+  width: 14px;
+  border-radius: 9999px;
+  background-color: #25596f;
+  opacity: 0.35;
+  transition: all 0.25s ease;
+}
+
+.mm-dot.active {
+  width: 30px;
+  background-color: var(--mm-burgundy);
+  opacity: 1;
+}
+
+.mm-hero-dot {
+  height: 7px;
+  width: 14px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.55);
+  transition: all 0.25s ease;
+}
+
+.mm-hero-dot.active {
+  width: 32px;
+  background-color: #ffffff;
+}
+
+/* Product card hover zoom & underline */
+.mm-product-card .mm-product-img {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-product-card:hover .mm-product-img {
+  transform: scale(1.05);
+}
+
+.mm-product-card:hover .mm-product-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Editorial inset card hover lift */
+.mm-look-card .mm-look-img {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-look-card:hover .mm-look-img {
+  transform: scale(1.04);
+}
+
+/* Slide-over drawer transitions */
+.mm-drawer-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.mm-drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mm-drawer-panel {
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-drawer-backdrop.open .mm-drawer-panel {
+  transform: translateX(0);
+}
+
+.mm-drawer-panel-left {
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-drawer-backdrop.open .mm-drawer-panel-left {
+  transform: translateX(0);
+}
+
+/* Modal pop animation */
+.mm-modal-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+.mm-modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mm-modal-box {
+  transform: scale(0.96) translateY(8px);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-modal-backdrop.open .mm-modal-box {
+  transform: scale(1) translateY(0);
+}
+
+/* Subtle rug flatlay presentation inside product cards */
+.mm-rug-frame {
+  background-color: #f8f6f6;
+}
+
+/* Toast notification */
+@keyframes mm-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mm-toast {
+  animation: mm-toast-in 0.25s ease forwards;
+}
+
+/* Mobile responsive bottom bar & safe area polish */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: 68px;
+  }
+  .mm-pill-btn {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+  }
+}
+
+/* Smooth snap for touch carousels */
+.mm-snap-track {
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+.mm-snap-track > * {
+  scroll-snap-align: start;
+}
+
+/* Hero slide fade */
+.mm-hero-slide {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease;
+}
+
+.mm-hero-slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}

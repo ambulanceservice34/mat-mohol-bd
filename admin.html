@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mat Mohol BD — WordPress-Style Admin &amp; WooCommerce Backend</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png" />
+
+  <!-- Google Fonts CDN -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Text&family=Spline+Sans+Mono:wght@400;500;600&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            wpdark: '#1d1118',
+            wpbar: '#281721',
+            burgundy: '#450e22',
+            'burgundy-hover': '#5e1530',
+            forest: '#24412f',
+            gold: '#c9a96e',
+            rose: '#8c5b6a',
+            blush: '#f7f2f2',
+            peach: '#fbe9e4'
+          },
+          fontFamily: {
+            serif: ['"DM Serif Text"', 'Georgia', 'serif'],
+            sans: ['"Work Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"Spline Sans Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN & Chart.js CDN -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <style>
+    body { font-family: 'Work Sans', system-ui, sans-serif; }
+    .wp-nav-item.active {
+      background-color: #450e22;
+      color: #ffffff;
+      border-left: 3px solid #c9a96e;
+    }
+    .wp-nav-item {
+      border-left: 3px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .wp-nav-item:hover:not(.active) {
+      background-color: rgba(255, 255, 255, 0.06);
+      color: #fbe9e4;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#f4f1f2] text-[#1c191a] antialiased">
+
+  <!-- =========================================================
+       LOGIN SCREEN (Classic WordPress /wp-admin Login Style)
+       ========================================================= -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#230c15] via-[#3b1121] to-[#1a2b20]">
+    <div class="w-full max-w-[420px]">
+      <div class="text-center mb-6">
+        <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-20 h-20 rounded-full mx-auto mb-3 shadow-xl ring-2 ring-gold/60 bg-[#fdf8ef]" />
+        <h1 class="font-serif text-[30px] text-white leading-tight">Mat Mohol BD</h1>
+        <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-gold mt-1">Store Admin &amp; Payment Gateway Console</p>
+      </div>
+
+      <form id="admin-login-form" class="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 space-y-4">
+        <div>
+          <label class="block text-[13px] font-semibold text-[#333333] mb-1.5">Username or Email</label>
+          <input id="login-username" type="text" required value="admin" class="w-full h-11 px-4 rounded-xl border border-[#ddd3d6] bg-[#faf8f8] text-[14px] focus:outline-none focus:border-burgundy focus:bg-white" />
+        </div>
+        <div>
+          <label class="block text-[13px] font-semibold text-[#333333] mb-1.5">Password</label>
+          <input id="login-password" type="password" required value="matmohol2026" class="w-full h-11 px-4 rounded-xl border border-[#ddd3d6] bg-[#faf8f8] text-[14px] focus:outline-none focus:border-burgundy focus:bg-white" />
+        </div>
+        <div id="login-error" class="hidden text-[13px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2"></div>
+        <button type="submit" class="w-full h-11 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach font-mono text-[12px] uppercase tracking-[0.14em] font-semibold transition shadow">
+          Log In to Dashboard
+        </button>
+        <div class="pt-2 border-t border-[#efe7e9] flex items-center justify-between text-[12px] text-rose">
+          <span>Default: <code>admin</code> / <code>matmohol2026</code></span>
+          <a href="/" class="text-burgundy font-medium hover:underline">← Back to Store</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN WORDPRESS-STYLE ADMIN SHELL
+       ========================================================= -->
+  <div id="admin-shell" class="hidden min-h-screen flex flex-col">
+
+    <!-- Top WP Admin Bar -->
+    <header class="no-print sticky top-0 z-40 h-13 bg-wpdark text-white border-b border-white/10 px-3 sm:px-5 flex items-center justify-between gap-3 h-[52px]">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="sidebar-toggle-btn" class="lg:hidden p-2 rounded-lg hover:bg-white/10" aria-label="Toggle sidebar">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-7 h-7 rounded-full bg-[#fdf8ef] shrink-0" />
+          <span class="font-serif text-[17px] truncate">Mat Mohol BD</span>
+          <span class="hidden sm:inline font-mono text-[9.5px] uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-burgundy text-gold border border-gold/30">WP Admin</span>
+        </div>
+        <a href="/" target="_blank" class="hidden md:inline-flex items-center gap-1.5 text-[12.5px] text-white/80 hover:text-gold ml-3 px-2.5 py-1 rounded hover:bg-white/10 transition">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Visit Live Store
+        </a>
+        <button onclick="AdminApp.openProductEditor()" class="hidden sm:inline-flex items-center gap-1 text-[12px] bg-burgundy hover:bg-burgundy-hover text-peach px-3 py-1 rounded-full transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Product
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span id="admin-user-pill" class="hidden sm:inline text-[12.5px] text-white/80">Howdy, <strong>Admin</strong></span>
+        <button onclick="AdminApp.logout()" class="inline-flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-lg bg-white/10 hover:bg-red-600/80 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Log Out</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 flex relative">
+      <!-- Mobile Sidebar Backdrop -->
+      <div id="sidebar-backdrop" onclick="AdminApp.toggleSidebar(false)" class="hidden fixed inset-0 bg-black/50 z-30 lg:hidden"></div>
+
+      <!-- Classic WordPress-Style Dark Left Sidebar -->
+      <aside id="admin-sidebar" class="no-print fixed lg:sticky top-[52px] left-0 z-30 w-[240px] h-[calc(100vh-52px)] bg-wpdark text-white/80 flex flex-col overflow-y-auto transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+        <div class="py-3 flex-1 space-y-0.5 text-[13.5px]">
+          <button data-view="dashboard" class="wp-nav-item active w-full flex items-center gap-3 px-4 py-2.5 text-left">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+            <span>Dashboard</span>
+          </button>
+
+          <p class="px-4 pt-4 pb-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-white/40">WooCommerce</p>
+          <button data-view="orders" class="wp-nav-item w-full flex items-center justify-between px-4 py-2.5 text-left">
+            <span class="flex items-center gap-3"><i data-lucide="shopping-cart" class="w-4 h-4 shrink-0"></i> Orders</span>
+            <span id="sidebar-pending-badge" class="hidden text-[11px] font-semibold bg-gold text-wpdark px-2 py-0.5 rounded-full">0</span>
+          </button>
+          <button data-view="products" class="wp-nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left">
+            <i data-lucide="package" class="w-4 h-4 shrink-0"></i>
+            <span>Products</span>
+          </button>
+          <button data-view="categories" class="wp-nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left">
+            <i data-lucide="folder-tree" class="w-4 h-4 shrink-0"></i>
+            <span>Categories</span>
+          </button>
+          <button data-view="coupons" class="wp-nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left">
+            <i data-lucide="ticket-percent" class="w-4 h-4 shrink-0"></i>
+            <span>Coupons</span>
+          </button>
+          <button data-view="customers" class="wp-nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left">
+            <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+            <span>Customers</span>
+          </button>
+
+          <p class="px-4 pt-4 pb-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-white/40">CMS &amp; APIs</p>
+          <button data-view="media" class="wp-nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left">
+            <i data-lucide="image" class="w-4 h-4 shrink-0"></i>
+            <span>Media Library</span>
+          </button>
+          <button data-view="payments" class="wp-nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left">
+            <i data-lucide="credit-card" class="w-4 h-4 shrink-0"></i>
+            <span>Payment Gateways</span>
+          </button>
+          <button data-view="settings" class="wp-nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left">
+            <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+            <span>Store Settings</span>
+          </button>
+        </div>
+
+        <div class="p-4 border-t border-white/10 text-[11.5px] text-white/50 space-y-1">
+          <p class="text-white/80 font-medium">Mat Mohol BD CMS v2.0</p>
+          <p>SQLite DB · Live REST API</p>
+          <a href="/" target="_blank" class="inline-flex items-center gap-1 text-gold hover:underline pt-1">Open Live Website ↗</a>
+        </div>
+      </aside>
+
+      <!-- Main Workspace Area -->
+      <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1440px]">
+
+        <!-- 1. DASHBOARD VIEW -->
+        <section id="view-dashboard" class="admin-view space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-[28px] text-burgundy leading-tight">Dashboard</h2>
+              <p class="text-[13.5px] text-rose">Real-time overview of Mat Mohol BD orders, revenue, stock &amp; payment gateways.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="AdminApp.openProductEditor()" class="px-4 py-2 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[12.5px] font-medium">+ Add Product</button>
+              <button onclick="AdminApp.switchView('payments')" class="px-4 py-2 rounded-full bg-white border border-[#ddd3d6] hover:border-burgundy text-[12.5px] font-medium">Payment API Setup</button>
+            </div>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="dashboard-kpis"></div>
+
+          <!-- Charts + Recent Orders -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <div class="xl:col-span-7 bg-white rounded-2xl p-5 border border-[#ebe4e6] shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold text-[15px] text-[#111111]">7-Day Sales Revenue (BDT)</h3>
+                <span class="text-[12px] text-rose">Live SQLite Analytics</span>
+              </div>
+              <div class="h-[240px]">
+                <canvas id="sales-chart"></canvas>
+              </div>
+            </div>
+            <div class="xl:col-span-5 bg-white rounded-2xl p-5 border border-[#ebe4e6] shadow-sm">
+              <h3 class="font-semibold text-[15px] text-[#111111] mb-4">Products by Category</h3>
+              <div class="h-[240px] flex items-center justify-center">
+                <canvas id="category-chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Orders Table -->
+          <div class="bg-white rounded-2xl border border-[#ebe4e6] shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#f0e9eb] flex items-center justify-between">
+              <h3 class="font-semibold text-[15px]">Recent Orders</h3>
+              <button onclick="AdminApp.switchView('orders')" class="text-[12.5px] text-burgundy font-medium hover:underline">Manage All Orders →</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[13.5px]">
+                <thead class="bg-blush/70 text-[12px] uppercase text-rose">
+                  <tr>
+                    <th class="px-5 py-3">Order</th>
+                    <th class="px-5 py-3">Customer</th>
+                    <th class="px-5 py-3">Payment</th>
+                    <th class="px-5 py-3">Status</th>
+                    <th class="px-5 py-3 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-recent-orders" class="divide-y divide-[#f2ecee]"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. ORDERS VIEW -->
+        <section id="view-orders" class="admin-view hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-[28px] text-burgundy">Orders</h2>
+              <p class="text-[13.5px] text-rose">Manage orders, verify bKash/Nagad/SSLCommerz TrxIDs, update shipping status &amp; print invoices.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input id="order-search-input" type="text" placeholder="Search ref, name, phone..." class="h-10 px-4 rounded-full bg-white border border-[#ddd3d6] text-[13px] focus:outline-none focus:border-burgundy" />
+              <select id="order-status-filter" class="h-10 px-3 rounded-full bg-white border border-[#ddd3d6] text-[13px]">
+                <option value="">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Confirmed">Confirmed</option>
+                <option value="Processing">Processing</option>
+                <option value="Shipped">Shipped</option>
+                <option value="Delivered">Delivered</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#ebe4e6] shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[13px]">
+                <thead class="bg-blush/70 text-[11.5px] uppercase text-rose">
+                  <tr>
+                    <th class="px-4 py-3">Ref &amp; Date</th>
+                    <th class="px-4 py-3">Customer &amp; Address</th>
+                    <th class="px-4 py-3">Items</th>
+                    <th class="px-4 py-3">Gateway &amp; TrxID</th>
+                    <th class="px-4 py-3">Order Status</th>
+                    <th class="px-4 py-3 text-right">Total</th>
+                    <th class="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-table-body" class="divide-y divide-[#f2ecee]"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. PRODUCTS VIEW -->
+        <section id="view-products" class="admin-view hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-[28px] text-burgundy">Products</h2>
+              <p class="text-[13.5px] text-rose">Add, edit, or delete carpets &amp; mats — changes publish instantly to the live store.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input id="product-search-input" type="text" placeholder="Search products..." class="h-10 px-4 rounded-full bg-white border border-[#ddd3d6] text-[13px] focus:outline-none focus:border-burgundy" />
+              <select id="product-cat-filter" class="h-10 px-3 rounded-full bg-white border border-[#ddd3d6] text-[13px]"></select>
+              <button onclick="AdminApp.openProductEditor()" class="h-10 px-5 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-medium">+ Add New Product</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#ebe4e6] shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[13px]">
+                <thead class="bg-blush/70 text-[11.5px] uppercase text-rose">
+                  <tr>
+                    <th class="px-4 py-3">Product</th>
+                    <th class="px-4 py-3">Category</th>
+                    <th class="px-4 py-3">Price Range</th>
+                    <th class="px-4 py-3">Stock</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="products-table-body" class="divide-y divide-[#f2ecee]"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. CATEGORIES VIEW -->
+        <section id="view-categories" class="admin-view hidden space-y-5">
+          <div>
+            <h2 class="font-serif text-[28px] text-burgundy">Product Categories</h2>
+            <p class="text-[13.5px] text-rose">Manage your 8 official categories or create new collections.</p>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form id="category-form" class="lg:col-span-4 bg-white rounded-2xl p-5 border border-[#ebe4e6] shadow-sm space-y-3.5 h-fit">
+              <h3 class="font-semibold text-[15px] text-burgundy">Add New Category</h3>
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Category Name</label>
+                <input id="cat-name-input" required type="text" placeholder="e.g. Sofa Runner" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Subtitle / Description</label>
+                <input id="cat-sub-input" type="text" placeholder="Short description..." class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Cover Image Path / URL</label>
+                <div class="flex gap-2">
+                  <input id="cat-img-input" type="text" value="assets/products/clean-premium-carpet-crimson.jpg" class="flex-1 h-10 px-3 rounded-lg border border-[#ddd3d6] text-[12.5px]" />
+                  <button type="button" onclick="AdminApp.openMediaPicker('cat-img-input')" class="px-3 h-10 rounded-lg bg-blush text-burgundy text-[12px] font-medium">Pick</button>
+                </div>
+              </div>
+              <button type="submit" class="w-full h-10 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-medium">Save Category</button>
+            </form>
+            <div class="lg:col-span-8 bg-white rounded-2xl border border-[#ebe4e6] shadow-sm overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-[13px]">
+                  <thead class="bg-blush/70 text-[11.5px] uppercase text-rose">
+                    <tr>
+                      <th class="px-4 py-3">Category</th>
+                      <th class="px-4 py-3">Subtitle</th>
+                      <th class="px-4 py-3">Products</th>
+                      <th class="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="categories-table-body" class="divide-y divide-[#f2ecee]"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. PAYMENT GATEWAYS API SETUP VIEW -->
+        <section id="view-payments" class="admin-view hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-[28px] text-burgundy">Payment Gateway API Setup</h2>
+              <p class="text-[13.5px] text-rose">Configure live or sandbox API credentials for <strong>bKash</strong>, <strong>Nagad</strong>, <strong>SSLCommerz</strong>, <strong>Stripe</strong> &amp; <strong>Cash on Delivery</strong>. Enabled gateways appear automatically at storefront checkout.</p>
+            </div>
+          </div>
+          <div id="gateways-container" class="space-y-4"></div>
+        </section>
+
+        <!-- 6. COUPONS VIEW -->
+        <section id="view-coupons" class="admin-view hidden space-y-5">
+          <div>
+            <h2 class="font-serif text-[28px] text-burgundy">Coupons &amp; Promo Codes</h2>
+            <p class="text-[13.5px] text-rose">Create percentage or fixed BDT discount codes validated live at checkout.</p>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form id="coupon-form" class="lg:col-span-4 bg-white rounded-2xl p-5 border border-[#ebe4e6] shadow-sm space-y-3.5 h-fit">
+              <h3 class="font-semibold text-[15px] text-burgundy">Create / Update Coupon</h3>
+              <input id="cp-code" required type="text" placeholder="Code (e.g. EID25)" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px] uppercase font-mono" />
+              <div class="grid grid-cols-2 gap-2.5">
+                <select id="cp-type" class="h-10 px-3 rounded-lg border border-[#ddd3d6] text-[13px]">
+                  <option value="percent">Percent (%)</option>
+                  <option value="fixed">Fixed (৳ BDT)</option>
+                </select>
+                <input id="cp-amount" required type="number" min="1" placeholder="Value" class="h-10 px-3 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
+              </div>
+              <input id="cp-min" type="number" min="0" value="0" placeholder="Min Order (BDT)" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
+              <input id="cp-desc" type="text" placeholder="Description (e.g. Eid Special 25% Off)" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
+              <label class="flex items-center gap-2 text-[13px]">
+                <input id="cp-active" type="checkbox" checked class="accent-burgundy" /> Active on Storefront
+              </label>
+              <button type="submit" class="w-full h-10 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-medium">Save Coupon</button>
+            </form>
+            <div class="lg:col-span-8 bg-white rounded-2xl border border-[#ebe4e6] shadow-sm overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-[13px]">
+                  <thead class="bg-blush/70 text-[11.5px] uppercase text-rose">
+                    <tr>
+                      <th class="px-4 py-3">Code</th>
+                      <th class="px-4 py-3">Discount</th>
+                      <th class="px-4 py-3">Min Spend</th>
+                      <th class="px-4 py-3">Uses</th>
+                      <th class="px-4 py-3">Status</th>
+                      <th class="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="coupons-table-body" class="divide-y divide-[#f2ecee]"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. CUSTOMERS VIEW -->
+        <section id="view-customers" class="admin-view hidden space-y-5">
+          <div>
+            <h2 class="font-serif text-[28px] text-burgundy">Customers</h2>
+            <p class="text-[13.5px] text-rose">Customer directory automatically synced from storefront orders.</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#ebe4e6] shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[13px]">
+                <thead class="bg-blush/70 text-[11.5px] uppercase text-rose">
+                  <tr>
+                    <th class="px-4 py-3">Customer</th>
+                    <th class="px-4 py-3">Phone &amp; WhatsApp</th>
+                    <th class="px-4 py-3">Location</th>
+                    <th class="px-4 py-3">Orders</th>
+                    <th class="px-4 py-3 text-right">Total Spent</th>
+                  </tr>
+                </thead>
+                <tbody id="customers-table-body" class="divide-y divide-[#f2ecee]"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. MEDIA LIBRARY VIEW -->
+        <section id="view-media" class="admin-view hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-[28px] text-burgundy">Media Library</h2>
+              <p class="text-[13.5px] text-rose">Upload product photos directly to your server (`assets/uploads/`) or reuse existing Facebook product images.</p>
+            </div>
+            <label class="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-medium">
+              <i data-lucide="upload" class="w-4 h-4"></i> Upload New Image
+              <input id="media-file-input" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+          <div id="media-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+        </section>
+
+        <!-- 9. STORE SETTINGS VIEW -->
+        <section id="view-settings" class="admin-view hidden space-y-6">
+          <div>
+            <h2 class="font-serif text-[28px] text-burgundy">Store &amp; Appearance Settings</h2>
+            <p class="text-[13.5px] text-rose">Edit Mat Mohol BD branding, Farmgate address, WhatsApp number, announcement bars, and shipping rules live.</p>
+          </div>
+
+          <form id="settings-form" class="bg-white rounded-2xl p-6 border border-[#ebe4e6] shadow-sm space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-[13.5px]">
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">Store Name</label>
+                <input name="site_name" type="text" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">Brand Tagline</label>
+                <input name="tagline" type="text" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">Phone / Hotline</label>
+                <input name="phone" type="text" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">WhatsApp International Digits (no +)</label>
+                <input name="whatsapp" type="text" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">Contact Email</label>
+                <input name="email" type="email" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">Facebook Page URL</label>
+                <input name="facebook_url" type="url" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-[12px] font-semibold mb-1">Showroom Address</label>
+                <input name="address" type="text" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-[12px] font-semibold mb-1">Top Burgundy Announcement Marquee (separate with |)</label>
+                <input name="marquee_text" type="text" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">Forest Green Bar Left Text</label>
+                <input name="green_bar_text" type="text" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">Forest Green Bar Gold Highlight</label>
+                <input name="green_bar_highlight" type="text" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-semibold mb-1">Free Dhaka Delivery Minimum (BDT)</label>
+                <input name="free_shipping_min" type="number" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[12px] font-semibold mb-1">Dhaka Delivery (৳)</label>
+                  <input name="dhaka_delivery_fee" type="number" class="w-full h-10 px-3 rounded-lg border border-[#ddd3d6]" />
+                </div>
+                <div>
+                  <label class="block text-[12px] font-semibold mb-1">Outside Dhaka (৳)</label>
+                  <input name="outside_dhaka_fee" type="number" class="w-full h-10 px-3 rounded-lg border border-[#ddd3d6]" />
+                </div>
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="px-7 py-2.5 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach font-mono text-[12px] uppercase tracking-wider font-semibold">
+                Save All Settings
+              </button>
+            </div>
+          </form>
+
+          <!-- Admin Password Change -->
+          <form id="password-form" class="bg-white rounded-2xl p-6 border border-[#ebe4e6] shadow-sm space-y-4">
+            <h3 class="font-semibold text-[15px] text-burgundy">Admin Account Security</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[13.5px]">
+              <input id="pw-current" required type="password" placeholder="Current Password" class="h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              <input id="pw-new" required type="password" placeholder="New Password (min 6 chars)" class="h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+              <button type="submit" class="h-10 rounded-full bg-[#111111] hover:bg-burgundy text-white text-[13px] font-medium transition">Update Password</button>
+            </div>
+          </form>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PRODUCT ADD / EDIT MODAL
+       ========================================================= -->
+  <div id="product-editor-modal" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl w-full max-w-[760px] max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="px-6 py-4 border-b border-[#efe7e9] flex items-center justify-between sticky top-0 bg-white z-10">
+        <h3 id="prod-modal-title" class="font-serif text-[24px] text-burgundy">Add New Product</h3>
+        <button onclick="AdminApp.closeModal('product-editor-modal')" class="p-1.5 rounded-full hover:bg-blush"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="product-editor-form" class="p-6 space-y-4 text-[13.5px]">
+        <input type="hidden" id="pe-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-[12px] font-semibold mb-1">Product Full Title</label>
+            <input id="pe-name" required type="text" placeholder="e.g. Royal Velvet Prayer Mat (80×120cm)" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Short Card Name</label>
+            <input id="pe-short" required type="text" placeholder="e.g. Royal Velvet Prayer Mat" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Category</label>
+            <select id="pe-category" class="w-full h-10 px-3 rounded-lg border border-[#ddd3d6]"></select>
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Badge (Optional)</label>
+            <input id="pe-badge" type="text" placeholder="New Arrival / Best Seller / ৳330 Deal" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[12px] font-semibold mb-1">Stock Qty</label>
+              <input id="pe-stock" type="number" min="0" value="50" class="w-full h-10 px-3 rounded-lg border border-[#ddd3d6]" />
+            </div>
+            <div>
+              <label class="block text-[12px] font-semibold mb-1">Status</label>
+              <select id="pe-status" class="w-full h-10 px-3 rounded-lg border border-[#ddd3d6]">
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Primary Image URL / Upload</label>
+            <div class="flex gap-2">
+              <input id="pe-image" required type="text" value="assets/products/clean-premium-carpet-crimson.jpg" class="flex-1 h-10 px-3 rounded-lg border border-[#ddd3d6] text-[12px]" />
+              <button type="button" onclick="AdminApp.openMediaPicker('pe-image')" class="px-3 h-10 rounded-lg bg-blush text-burgundy text-[12px] font-medium">Media</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Compare-At Old Price (৳, optional)</label>
+            <input id="pe-compare" type="number" min="0" placeholder="e.g. 1550" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Style / Room / Color</label>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="pe-style" type="text" value="Traditional" class="h-10 px-2.5 rounded-lg border border-[#ddd3d6] text-[12px]" placeholder="Style" />
+              <input id="pe-room" type="text" value="Living Room" class="h-10 px-2.5 rounded-lg border border-[#ddd3d6] text-[12px]" placeholder="Room" />
+              <input id="pe-color" type="text" value="Red" class="h-10 px-2.5 rounded-lg border border-[#ddd3d6] text-[12px]" placeholder="Color" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Material &amp; Specs</label>
+            <input id="pe-material" type="text" value="Velvet + Anti-Slip Base" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
+          </div>
+          <div class="sm:col-span-2 flex items-center gap-4">
+            <label class="inline-flex items-center gap-2"><input id="pe-washable" type="checkbox" checked class="accent-burgundy" /> Machine Washable</label>
+            <label class="inline-flex items-center gap-2"><input id="pe-tab-new" type="checkbox" checked class="accent-burgundy" /> Show in New Arrivals</label>
+            <label class="inline-flex items-center gap-2"><input id="pe-tab-best" type="checkbox" class="accent-burgundy" /> Show in Best Sellers</label>
+          </div>
+        </div>
+
+        <!-- Multi-Size Pricing Matrix -->
+        <div class="p-4 rounded-xl bg-blush/70 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-[12.5px] font-semibold text-burgundy">Size &amp; Price Variants (BDT ৳)</label>
+            <button type="button" onclick="AdminApp.addSizeRow()" class="text-[12px] font-medium text-burgundy underline">+ Add Size</button>
+          </div>
+          <div id="pe-sizes-list" class="space-y-2"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdminApp.closeModal('product-editor-modal')" class="px-5 py-2.5 rounded-full border border-[#ddd3d6]">Cancel</button>
+          <button type="submit" class="px-7 py-2.5 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach font-medium">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       ORDER DETAIL & INVOICE MODAL
+       ========================================================= -->
+  <div id="order-detail-modal" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl w-full max-w-[680px] max-h-[92vh] overflow-y-auto shadow-2xl p-6" id="order-detail-body"></div>
+  </div>
+
+  <!-- =========================================================
+       MEDIA PICKER MODAL
+       ========================================================= -->
+  <div id="media-picker-modal" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-6 py-4 border-b border-[#efe7e9] flex items-center justify-between">
+        <h3 class="font-serif text-[22px] text-burgundy">Select Image from Media Library</h3>
+        <button onclick="AdminApp.closeModal('media-picker-modal')" class="p-1.5 rounded-full hover:bg-blush"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="media-picker-grid" class="p-5 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="admin-toast" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

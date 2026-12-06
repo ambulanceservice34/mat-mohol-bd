@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mat Mohol BD — Handcrafted, Washable & Luxury Rugs in Bangladesh</title>
+  <meta name="description" content="Mat Mohol BD — Shop washable rugs, chunky wool rugs, golden Bangladeshi jute rugs, hallway runners, shaggy rugs, and artisan cushions with fast nationwide delivery." />
+
+  <!-- Brand Icon & Favicon (Mat Mohol BD Facebook Logo) -->
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png" />
+  <link rel="shortcut icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <meta property="og:title" content="Mat Mohol BD — Premium Rugs & Mats" />
+  <meta property="og:image" content="assets/mat-mohol-bd-logo.jpg" />
+
+  <!-- Google Fonts CDN: Exact editorial trio (DM Serif Text, Work Sans, Spline Sans Mono) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Text:ital@0;1&family=Spline+Sans+Mono:wght@400;500;600;700&family=Work+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 CDN (Social & WhatsApp icons) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            burgundy: '#450e22',
+            'burgundy-hover': '#5e1530',
+            forest: '#24412f',
+            gold: '#c9a96e',
+            rose: '#8c5b6a',
+            mauve: '#9d6677',
+            'border-rose': '#d3a9b3',
+            blush: '#f7f2f2',
+            'blush-soft': '#f5edf0',
+            peach: '#fbe9e4',
+            field: '#f2f2f2',
+            'slate-card': '#bec9cb',
+            petrol: '#143e4f'
+          },
+          fontFamily: {
+            serif: ['"DM Serif Text"', 'Georgia', 'serif'],
+            sans: ['"Work Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['"Spline Sans Mono"', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <!-- Custom Storefront Styles -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-white text-[#111111] font-sans antialiased">
+
+  <!-- =========================================================
+       STICKY HEADER (Two-row Kukoon architecture)
+       ========================================================= -->
+  <header id="site-header" class="sticky top-0 z-40 bg-white border-b border-[#ece7e8]">
+    <!-- Top Row: Brand Wordmark · Pill Search · Account / Currency / Cart -->
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 h-[62px] sm:h-[68px] flex items-center justify-between gap-2 sm:gap-4">
+      <!-- Mobile Menu Trigger + Wordmark & Logo -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <button id="mobile-menu-btn" aria-label="Open menu" class="lg:hidden p-2 -ml-1.5 text-[#111111] hover:text-burgundy">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <a href="#top" class="flex items-center gap-2 sm:gap-2.5 group" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+          <img src="assets/logo-circle.png" alt="Mat Mohol BD Logo" class="w-9 h-9 sm:w-12 sm:h-12 rounded-full object-contain shadow-sm ring-1 ring-[#7a4b1f]/25 group-hover:scale-105 transition-transform duration-200" />
+          <div class="flex flex-col leading-none">
+            <span class="font-serif text-[18px] sm:text-[25px] tracking-[-0.02em] text-[#2a170c] group-hover:text-burgundy transition-colors">Mat Mohol BD</span>
+            <span class="font-mono text-[7.5px] sm:text-[9px] tracking-[0.16em] uppercase text-rose mt-0.5">Premium Rugs &amp; Mats</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Center: Large Rounded-Pill Search Bar -->
+      <div class="relative flex-1 max-w-[610px] hidden md:block">
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-4 h-4 text-[#777777] absolute left-4 pointer-events-none"></i>
+          <input
+            id="desktop-search-input"
+            type="text"
+            autocomplete="off"
+            placeholder="e.g. Premium Carpet, Prayer Mat, Floral Doormat, Dining Runner..."
+            class="w-full h-[42px] pl-11 pr-10 rounded-full bg-field text-[14px] text-[#222222] placeholder-[#7d7d7d] focus:outline-none focus:ring-2 focus:ring-burgundy/25 transition"
+          />
+          <button id="search-clear-btn" class="hidden absolute right-3.5 text-[#777777] hover:text-burgundy" aria-label="Clear search">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Account · Currency/Region · Cart -->
+      <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+        <button id="mobile-search-toggle" aria-label="Search" class="md:hidden p-2 text-[#222222] hover:text-burgundy">
+          <i data-lucide="search" class="w-5 h-5"></i>
+        </button>
+        <button id="account-btn" aria-label="Account & Track Order" title="Account & Track Order" class="p-2 text-[#222222] hover:text-burgundy transition-colors">
+          <i data-lucide="user-circle-2" class="w-[22px] h-[22px] stroke-[1.6]"></i>
+        </button>
+        <button id="currency-btn" aria-label="Change Currency" title="Change Currency" class="flex items-center gap-1.5 px-2 py-1.5 rounded-full hover:bg-blush transition-colors text-[12px] font-medium text-[#222222]">
+          <i data-lucide="globe" class="w-[19px] h-[19px] stroke-[1.6]"></i>
+          <span id="currency-badge" class="hidden sm:inline font-mono text-[11px] font-semibold text-burgundy">BDT ৳</span>
+        </button>
+        <button id="cart-btn" aria-label="Shopping Bag" class="relative p-2 text-[#222222] hover:text-burgundy transition-colors">
+          <i data-lucide="shopping-bag" class="w-[21px] h-[21px] stroke-[1.6]"></i>
+          <span id="cart-count-badge" class="hidden absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-burgundy text-white text-[10px] font-semibold flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Search Input Row -->
+    <div id="mobile-search-bar" class="hidden md:hidden px-4 pb-3">
+      <div class="relative flex items-center">
+        <i data-lucide="search" class="w-4 h-4 text-[#777777] absolute left-4 pointer-events-none"></i>
+        <input
+          id="mobile-search-input"
+          type="text"
+          placeholder="Search rugs, runners, jute, cushions..."
+          class="w-full h-[40px] pl-10 pr-4 rounded-full bg-field text-[14px] focus:outline-none focus:ring-2 focus:ring-burgundy/25"
+        />
+      </div>
+    </div>
+
+    <!-- Predictive Search Dropdown Overlay -->
+    <div id="search-overlay" class="hidden absolute left-0 right-0 top-[68px] bg-white border-b border-[#e6dfe1] shadow-2xl z-50">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6">
+        <div id="search-default-view" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div class="lg:col-span-4 space-y-6">
+            <div>
+              <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-rose mb-3">Product Categories</p>
+              <div class="flex flex-wrap gap-2">
+                <button data-quick-filter='{"category":"Premium Carpet"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Premium Carpet</button>
+                <button data-quick-filter='{"category":"Floral Doormat"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Floral Doormat</button>
+                <button data-quick-filter='{"category":"Prayer Mat"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Prayer Mat</button>
+                <button data-quick-filter='{"category":"Kitchen Mat"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Kitchen Mat</button>
+                <button data-quick-filter='{"category":"Dining Runner"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Dining Runner</button>
+                <button data-quick-filter='{"category":"Welcome Mat"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Welcome Mat</button>
+                <button data-quick-filter='{"category":"Lifestyle Carpet"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Lifestyle Carpet</button>
+                <button data-quick-filter='{"category":"Round Table Mat Set"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Round Table Mat Set</button>
+              </div>
+            </div>
+            <div>
+              <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-rose mb-3">Popular Searches</p>
+              <div class="flex flex-wrap gap-2">
+                <button class="search-term-chip text-[13px] px-3 py-1 rounded border border-[#e5dcdf] hover:border-burgundy hover:text-burgundy transition">prayer mat</button>
+                <button class="search-term-chip text-[13px] px-3 py-1 rounded border border-[#e5dcdf] hover:border-burgundy hover:text-burgundy transition">floral doormat</button>
+                <button class="search-term-chip text-[13px] px-3 py-1 rounded border border-[#e5dcdf] hover:border-burgundy hover:text-burgundy transition">kitchen mat</button>
+                <button class="search-term-chip text-[13px] px-3 py-1 rounded border border-[#e5dcdf] hover:border-burgundy hover:text-burgundy transition">dining runner</button>
+                <button class="search-term-chip text-[13px] px-3 py-1 rounded border border-[#e5dcdf] hover:border-burgundy hover:text-burgundy transition">welcome mat</button>
+                <button class="search-term-chip text-[13px] px-3 py-1 rounded border border-[#e5dcdf] hover:border-burgundy hover:text-burgundy transition">round table</button>
+              </div>
+            </div>
+          </div>
+          <div class="lg:col-span-8">
+            <div class="flex items-center justify-between mb-3">
+              <p id="search-results-heading" class="font-mono text-[11px] uppercase tracking-[0.14em] text-rose">Best Sellers</p>
+              <button id="close-search-overlay" class="text-[12px] text-rose hover:text-burgundy underline">Close</button>
+            </div>
+            <div id="search-results-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Row: Main Navigation Bar (All 8 Categories + Mega Menus) -->
+    <nav class="hidden lg:block border-t border-[#f3eeef] bg-white relative">
+      <div class="max-w-[1440px] mx-auto px-4 lg:px-8 h-[44px] flex items-center justify-center gap-4 xl:gap-6 text-[13.5px] text-[#222222] whitespace-nowrap">
+        <button data-open-catalog='{"title":"All Carpets & Mats"}' class="hover:text-burgundy transition-colors font-medium">All</button>
+
+        <!-- Categories Dropdown (All 8 Official Product Categories) -->
+        <div class="mm-nav-group relative h-full flex items-center">
+          <button data-open-catalog='{"title":"All Product Categories"}' class="flex items-center gap-1 hover:text-burgundy transition-colors font-medium">
+            <span>Categories</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-60"></i>
+          </button>
+          <div class="mm-mega-menu fixed left-0 right-0 top-[112px] bg-white border-b border-[#e6dfe1] shadow-xl z-40">
+            <div class="max-w-[1440px] mx-auto px-10 py-7 grid grid-cols-12 gap-8">
+              <div class="col-span-4 border-r border-[#f0e9eb] pr-6">
+                <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-rose mb-3">8 Product Categories</p>
+                <ul class="grid grid-cols-1 gap-2 text-[14px]" id="mega-category-links"></ul>
+              </div>
+              <div class="col-span-8">
+                <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-rose mb-3">Featured Across Categories</p>
+                <div class="grid grid-cols-4 gap-4" id="mega-category-products"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button data-open-catalog='{"title":"Premium Carpet","category":"Premium Carpet"}' class="hover:text-burgundy transition-colors">Premium Carpet</button>
+        <button data-open-catalog='{"title":"Floral Doormat","category":"Floral Doormat"}' class="hover:text-burgundy transition-colors">Floral Doormat</button>
+        <button data-open-catalog='{"title":"Prayer Mat","category":"Prayer Mat"}' class="hover:text-burgundy transition-colors">Prayer Mat</button>
+        <button data-open-catalog='{"title":"Kitchen Mat","category":"Kitchen Mat"}' class="hover:text-burgundy transition-colors">Kitchen Mat</button>
+        <button data-open-catalog='{"title":"Dining Runner","category":"Dining Runner"}' class="hover:text-burgundy transition-colors">Dining Runner</button>
+        <button data-open-catalog='{"title":"Welcome Mat","category":"Welcome Mat"}' class="hover:text-burgundy transition-colors">Welcome Mat</button>
+        <button data-open-catalog='{"title":"Lifestyle Carpet","category":"Lifestyle Carpet"}' class="hover:text-burgundy transition-colors">Lifestyle Carpet</button>
+        <button data-open-catalog='{"title":"Round Table Mat Set","category":"Round Table Mat Set"}' class="hover:text-burgundy transition-colors">Round Table Mat Set</button>
+        <button data-open-catalog='{"title":"Outlet & Discounts","sale":true}' class="text-burgundy font-medium hover:underline underline-offset-4">Outlet</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- =========================================================
+       DOUBLE ANNOUNCEMENT BAR (Burgundy Marquee + Forest Green Bar)
+       ========================================================= -->
+  <div id="top" class="w-full overflow-hidden">
+    <!-- Bar 1: Deep Burgundy Marquee -->
+    <div class="bg-burgundy text-white h-[36px] flex items-center overflow-hidden text-[12px] sm:text-[12.5px] tracking-[0.01em]">
+      <div id="live-marquee-track" class="mm-marquee-track whitespace-nowrap">
+        <div class="flex items-center shrink-0 whitespace-nowrap gap-16 sm:gap-24 pr-16 sm:pr-24">
+          <span class="whitespace-nowrap">📍 RH Home Center, Farmgate, Green Road, Dhaka-1205</span>
+          <span class="whitespace-nowrap">📞 Order / WhatsApp: <strong class="text-peach">01406-188995</strong></span>
+          <span class="whitespace-nowrap">Doormats from ৳330 · Carpets from ৳550 · Velvet Prayer Mats</span>
+          <span class="whitespace-nowrap">Spend ৳5,000+ Free Dhaka Delivery · Code: <strong class="text-peach">MOHOL20</strong></span>
+        </div>
+        <div class="flex items-center shrink-0 whitespace-nowrap gap-16 sm:gap-24 pr-16 sm:pr-24" aria-hidden="true">
+          <span class="whitespace-nowrap">📍 RH Home Center, Farmgate, Green Road, Dhaka-1205</span>
+          <span class="whitespace-nowrap">📞 Order / WhatsApp: <strong class="text-peach">01406-188995</strong></span>
+          <span class="whitespace-nowrap">Doormats from ৳330 · Carpets from ৳550 · Velvet Prayer Mats</span>
+          <span class="whitespace-nowrap">Spend ৳5,000+ Free Dhaka Delivery · Code: <strong class="text-peach">MOHOL20</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bar 2: Forest Green Seasonal Delivery Strip -->
+    <div class="bg-forest text-[#f5eeef] py-2 px-3 text-center text-[11.5px] sm:text-[12.5px] font-medium leading-snug">
+      <span id="live-green-bar-left">Mat Mohol BD · Your Home, Our Care</span>
+      <span id="live-green-bar-right" class="text-gold font-semibold block sm:inline sm:ml-2">Hotline &amp; WhatsApp: 01406-188995 · Farmgate, Green Road, Dhaka</span>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN STOREFRONT CONTENT
+       ========================================================= -->
+  <main>
+
+    <!-- 1. HERO CAROUSEL + 3-COLUMN TRUST STRIP -->
+    <section class="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 pt-3 sm:pt-4 pb-5">
+      <div id="hero-slider" class="relative w-full h-[380px] sm:h-[510px] lg:h-[600px] rounded-xl overflow-hidden bg-[#d9d6d4] select-none">
+        <div id="hero-slides-container" class="relative w-full h-full"></div>
+
+        <!-- Bottom-center pill pagination dots -->
+        <div id="hero-dots" class="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2"></div>
+
+        <!-- Bottom-right circular prev/next arrows -->
+        <div class="absolute bottom-5 right-5 z-20 flex items-center gap-2">
+          <button id="hero-prev" aria-label="Previous slide" class="w-10 h-10 rounded-full bg-white/90 hover:bg-white text-[#111111] flex items-center justify-center shadow transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button id="hero-next" aria-label="Next slide" class="w-10 h-10 rounded-full bg-white/90 hover:bg-white text-[#111111] flex items-center justify-center shadow transition">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3-Column Trust Strip directly below hero -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-3 py-4 border-b border-[#f0e9eb] text-[13.5px]">
+        <div class="text-center sm:text-left">
+          <button onclick="MMApp.openVipModal()" class="text-[#222222] hover:text-burgundy underline underline-offset-4 font-medium">
+            Get 20% off your first order
+          </button>
+        </div>
+        <div class="flex items-center justify-center gap-2">
+          <span class="font-semibold text-[#111111]">Excellent</span>
+          <div class="flex items-center gap-0.5">
+            <span class="w-5 h-5 bg-[#00b67a] text-white flex items-center justify-center text-[11px] rounded-[2px]">★</span>
+            <span class="w-5 h-5 bg-[#00b67a] text-white flex items-center justify-center text-[11px] rounded-[2px]">★</span>
+            <span class="w-5 h-5 bg-[#00b67a] text-white flex items-center justify-center text-[11px] rounded-[2px]">★</span>
+            <span class="w-5 h-5 bg-[#00b67a] text-white flex items-center justify-center text-[11px] rounded-[2px]">★</span>
+            <span class="w-5 h-5 bg-[#00b67a] text-white flex items-center justify-center text-[11px] rounded-[2px]">★</span>
+          </div>
+          <span class="text-[#555555] text-[12.5px]">4.9 · 2,480+ BD reviews</span>
+        </div>
+        <div class="text-center sm:text-right">
+          <button onclick="MMApp.openSizeGuide('returns')" class="text-[#222222] hover:text-burgundy font-medium">
+            Easy 30-day returns
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. QUICK CATEGORY STRIP (12 horizontal tiles) -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6">
+      <div id="quick-categories-strip" class="flex items-start gap-4 sm:gap-5 overflow-x-auto no-scrollbar pb-2"></div>
+    </section>
+
+    <!-- 3. EDITORIAL SHOP-THE-LOOK CAROUSEL 1 -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8">
+      <div class="relative">
+        <div id="editorial-look-track" class="flex gap-4 overflow-x-auto no-scrollbar scroll-smooth pb-2"></div>
+        <div class="mt-5 flex items-center justify-between">
+          <div class="w-20 hidden sm:block"></div>
+          <div id="editorial-look-dots" class="flex items-center gap-2 mx-auto"></div>
+          <div class="flex items-center gap-2">
+            <button onclick="MMApp.scrollTrack('editorial-look-track', -360)" aria-label="Scroll left" class="w-9 h-9 rounded-full border border-[#d6cfd1] hover:border-burgundy flex items-center justify-center text-[#333333] hover:text-burgundy transition">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <button onclick="MMApp.scrollTrack('editorial-look-track', 360)" aria-label="Scroll right" class="w-9 h-9 rounded-full border border-[#d6cfd1] hover:border-burgundy flex items-center justify-center text-[#333333] hover:text-burgundy transition">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. "SHOP BY" TABBED DISCOVERY SLIDER -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-12">
+      <div class="text-center mb-8">
+        <h2 class="font-serif text-[32px] sm:text-[38px] text-[#111111] mb-5">Shop by</h2>
+        <div class="inline-flex items-center gap-6 sm:gap-11 border-b border-[#ece5e7] text-[15px]" id="shop-by-tabs">
+          <button data-shopby-tab="category" class="mm-tab-btn active">Category</button>
+          <button data-shopby-tab="colour" class="mm-tab-btn">Colour</button>
+          <button data-shopby-tab="size" class="mm-tab-btn">Size</button>
+          <button data-shopby-tab="style" class="mm-tab-btn">Style</button>
+          <button data-shopby-tab="room" class="mm-tab-btn">Room</button>
+        </div>
+      </div>
+
+      <div id="shop-by-track" class="flex gap-4 overflow-x-auto no-scrollbar scroll-smooth pb-3"></div>
+
+      <div class="mt-7 flex items-center justify-between">
+        <button data-open-catalog='{"title":"All Rugs & Mats"}' class="mm-pill-btn bg-burgundy text-peach px-7 py-3.5">
+          SHOP ALL RUGS
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="MMApp.scrollTrack('shop-by-track', -320)" aria-label="Previous" class="w-9 h-9 rounded-full border border-[#d6cfd1] hover:border-burgundy flex items-center justify-center transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button onclick="MMApp.scrollTrack('shop-by-track', 320)" aria-label="Next" class="w-9 h-9 rounded-full border border-[#d6cfd1] hover:border-burgundy flex items-center justify-center transition">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. "TAKE A LOOK AROUND" TABBED PRODUCT CAROUSEL -->
+    <section id="take-a-look" class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-12">
+      <div class="text-center mb-8">
+        <h2 class="font-serif text-[32px] sm:text-[38px] text-[#111111] mb-5">Take a look Around</h2>
+        <div class="inline-flex items-center gap-6 sm:gap-11 border-b border-[#ece5e7] text-[15px] overflow-x-auto overflow-y-hidden no-scrollbar max-w-full" id="product-tabs">
+          <button data-product-tab="new" class="mm-tab-btn active whitespace-nowrap">New arrivals</button>
+          <button data-product-tab="bestsellers" class="mm-tab-btn whitespace-nowrap">Best sellers</button>
+          <button data-product-tab="washable" class="mm-tab-btn whitespace-nowrap">Washable</button>
+          <button data-product-tab="prayer" class="mm-tab-btn whitespace-nowrap">Prayer Mats</button>
+          <button data-product-tab="doormats" class="mm-tab-btn whitespace-nowrap">Doormats</button>
+          <button data-product-tab="runners" class="mm-tab-btn whitespace-nowrap">Dining &amp; Kitchen</button>
+        </div>
+      </div>
+
+      <div id="product-carousel-track" class="flex gap-5 overflow-x-auto no-scrollbar scroll-smooth pb-3"></div>
+
+      <div class="mt-6 flex items-center justify-between">
+        <button id="view-tab-all-btn" data-open-catalog='{"title":"New Arrivals","tab":"new"}' class="text-[13.5px] font-medium text-burgundy underline underline-offset-4 hover:opacity-80">
+          View all in this collection →
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="MMApp.scrollTrack('product-carousel-track', -300)" aria-label="Previous products" class="w-9 h-9 rounded-full border border-[#d6cfd1] hover:border-burgundy flex items-center justify-center transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button onclick="MMApp.scrollTrack('product-carousel-track', 300)" aria-label="Next products" class="w-9 h-9 rounded-full border border-[#d6cfd1] hover:border-burgundy flex items-center justify-center transition">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. "FEATURED RUGS" LIFESTYLE CAROUSEL -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-12">
+      <h2 class="font-serif text-[32px] sm:text-[38px] text-[#111111] text-center mb-8">Featured Rugs</h2>
+      <div id="featured-rugs-track" class="flex gap-4 overflow-x-auto no-scrollbar scroll-smooth pb-2"></div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button onclick="MMApp.scrollTrack('featured-rugs-track', -360)" aria-label="Scroll left" class="w-9 h-9 rounded-full border border-[#d6cfd1] hover:border-burgundy flex items-center justify-center transition">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <button onclick="MMApp.scrollTrack('featured-rugs-track', 360)" aria-label="Scroll right" class="w-9 h-9 rounded-full border border-[#d6cfd1] hover:border-burgundy flex items-center justify-center transition">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- 7. "FEATURED IN" PRESS LOGO STRIP -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10 border-y border-[#f2ecee]">
+      <h2 class="font-serif text-[26px] sm:text-[30px] text-[#111111] text-center mb-7">Featured in</h2>
+      <div id="press-logos-row" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 items-center justify-items-center"></div>
+    </section>
+
+    <!-- 8. HOME & TABLE ESSENTIALS (4 Core Categories) -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-14">
+      <h2 class="font-serif text-[32px] sm:text-[38px] text-[#111111] text-center mb-8">Prayer, Entry &amp; Dining Essentials</h2>
+      <div id="cushions-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- 9. CARPETS & FLOOR MATS (4 Core Categories) -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10">
+      <h2 class="font-serif text-[32px] sm:text-[38px] text-[#111111] text-center mb-8">Signature Carpets &amp; Floor Mats</h2>
+      <div id="collaborations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- 10. "WHY CHOOSE MAT MOHOL BD" COMPARISON SECTION (Exact Kukoon Signature!) -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-16">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <!-- Left: Large Cool Slate-Teal Square Card -->
+        <div class="lg:col-span-5">
+          <div class="bg-slate-card rounded-xl aspect-square flex flex-col items-center justify-center text-center p-8 sm:p-12">
+            <p class="text-petrol text-[14px] font-medium mb-4">Why choose Mat Mohol BD</p>
+            <h2 class="font-serif text-[34px] sm:text-[42px] leading-[1.12] text-petrol max-w-[340px]">
+              Designed better.<br />Delivered better.<br />Priced better.
+            </h2>
+          </div>
+        </div>
+
+        <!-- Right: 5-Row Clean Comparison Table + Pill CTA -->
+        <div class="lg:col-span-7">
+          <div class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-[#e8e3e4]">
+                  <th class="py-4 pr-4 font-normal text-transparent select-none">Feature</th>
+                  <th class="py-4 px-4 font-medium text-[15px] text-[#111111]">Mat Mohol BD</th>
+                  <th class="py-4 pl-4 font-medium text-[15px] text-[#111111]">Others</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#ebe6e7] text-[14.5px]">
+                <tr>
+                  <td class="py-5 pr-4 font-medium text-[#111111]">Delivery</td>
+                  <td class="py-5 px-4 text-[#444444]">
+                    <span class="inline-flex items-center gap-2.5">
+                      <span class="w-5 h-5 rounded-full border border-[#b9c2c4] text-[#5c747a] flex items-center justify-center text-[11px]">✓</span>
+                      Free* (Dhaka ৳5,000+)
+                    </span>
+                  </td>
+                  <td class="py-5 pl-4 text-[#666666]">৳250 – ৳800</td>
+                </tr>
+                <tr>
+                  <td class="py-5 pr-4 font-medium text-[#111111]">Returns</td>
+                  <td class="py-5 px-4 text-[#444444]">
+                    <span class="inline-flex items-center gap-2.5">
+                      <span class="w-5 h-5 rounded-full border border-[#b9c2c4] text-[#5c747a] flex items-center justify-center text-[11px]">✓</span>
+                      30 Days
+                    </span>
+                  </td>
+                  <td class="py-5 pl-4 text-[#666666]">3 – 7 Days</td>
+                </tr>
+                <tr>
+                  <td class="py-5 pr-4 font-medium text-[#111111]">Customer</td>
+                  <td class="py-5 px-4 text-[#444444]">
+                    <span class="inline-flex items-center gap-2.5">
+                      <span class="w-5 h-5 rounded-full border border-[#b9c2c4] text-[#5c747a] flex items-center justify-center text-[11px]">✓</span>
+                      4.9 Average
+                    </span>
+                  </td>
+                  <td class="py-5 pl-4 text-[#666666]">4.1 Average</td>
+                </tr>
+                <tr>
+                  <td class="py-5 pr-4 font-medium text-[#111111]">Design</td>
+                  <td class="py-5 px-4 text-[#444444]">
+                    <span class="inline-flex items-center gap-2.5">
+                      <span class="w-5 h-5 rounded-full border border-[#b9c2c4] text-[#5c747a] flex items-center justify-center text-[11px]">✓</span>
+                      In-house &amp; Artisan
+                    </span>
+                  </td>
+                  <td class="py-5 pl-4 text-[#666666]">Mass Imports</td>
+                </tr>
+                <tr>
+                  <td class="py-5 pr-4 font-medium text-[#111111]">Average price</td>
+                  <td class="py-5 px-4 text-[#444444]">
+                    <span class="inline-flex items-center gap-2.5">
+                      <span class="w-5 h-5 rounded-full border border-[#b9c2c4] text-[#5c747a] flex items-center justify-center text-[11px]">✓</span>
+                      <span class="mm-price-single" data-bdt="6500">৳6,500</span>
+                    </span>
+                  </td>
+                  <td class="py-5 pl-4 text-[#666666]"><span class="mm-price-single" data-bdt="14000">৳14,000</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-8">
+            <button data-open-catalog='{"title":"Best Sellers","tab":"bestsellers"}' class="mm-pill-btn bg-burgundy text-peach px-8 py-4">
+              SHOP BESTSELLERS
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11. 50/50 PROMO PAIR ("Soft Underfoot" / "Outlet" with Bicycle Rug Line-Art) -->
+    <section class="w-full grid grid-cols-1 lg:grid-cols-2 min-h-[600px]">
+      <!-- Left: Full-Bleed Velvet Carpet Texture + Floating White Card -->
+      <div class="relative flex items-center justify-center p-8 sm:p-14 bg-cover bg-center min-h-[520px]" style="background-image: url('assets/products/clean-premium-carpet-royal-gold.jpg');">
+        <div class="bg-white rounded-xl shadow-lg p-6 sm:p-7 w-full max-w-[390px] text-center">
+          <div class="rounded-lg overflow-hidden aspect-[16/10] mb-6 bg-blush">
+            <img src="assets/products/clean-prayer-mat-emerald.jpg" alt="Mat Mohol BD Velvet Prayer Mat" class="w-full h-full object-cover" loading="lazy" />
+          </div>
+          <h3 class="font-serif text-[34px] text-[#111111] mb-5">Soft Underfoot</h3>
+          <button data-open-catalog='{"title":"Prayer Mat","category":"Prayer Mat"}' class="mm-pill-btn w-full bg-burgundy text-peach py-3.5 px-6">
+            SHOP PRAYER MATS
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Soft Blush Outlet Panel with Custom Line-Art Cyclist Carrying Rolled Rug -->
+      <div class="bg-blush flex flex-col items-center justify-center text-center p-10 sm:p-16 min-h-[520px]">
+        <h2 class="font-serif text-[58px] sm:text-[72px] leading-none text-burgundy mb-6">Outlet</h2>
+        <button data-open-catalog='{"title":"Outlet & Discounts","sale":true}' class="mm-pill-btn bg-burgundy text-peach px-8 py-3.5 mb-10">
+          SHOP DISCOUNTS
+        </button>
+        <!-- Crisp minimalist line-art illustration: Person carrying rolled rug on a bicycle -->
+        <svg viewBox="0 0 260 190" class="w-[220px] sm:w-[250px] h-auto text-[#111111]" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-label="Cyclist carrying a rolled rug">
+          <!-- Rolled Rug carried on shoulder -->
+          <path d="M44 40 L214 66 C220 67 222 76 218 82 C214 88 206 89 200 88 L36 62 C30 61 28 52 32 45 C36 39 40 39 44 40 Z" fill="#ffffff" />
+          <ellipse cx="40" cy="51" rx="7" ry="11" />
+          <path d="M40 46 C42 46 43 49 42 52 C41 54 39 54 38 52" stroke-width="1.5" />
+          <path d="M58 43 C54 50 54 58 57 65 M84 47 C80 54 80 62 83 69 M175 61 C171 68 171 76 174 83 M198 64 C194 71 194 79 197 86" stroke-width="1.3" opacity="0.65" />
+          <!-- Fringe on rug end -->
+          <path d="M219 71 L226 72 M219 77 L226 78 M216 83 L223 84" stroke-width="1.4" />
+          <!-- Rider Head & Flowing Hair -->
+          <circle cx="122" cy="74" r="9.5" fill="#ffffff" />
+          <path d="M126 66 C137 64 146 72 144 82 C142 87 137 88 134 84" fill="#111111" stroke="none" />
+          <circle cx="118.5" cy="73" r="1" fill="#111111" />
+          <!-- Rider Torso & Arms -->
+          <path d="M122 84 C118 96 122 110 132 118 L148 114 C146 100 139 88 128 84 Z" fill="#ffffff" />
+          <path d="M123 90 L101 101" /> <!-- Left arm reaching handlebar -->
+          <path d="M134 89 L146 76" /> <!-- Right arm holding rug -->
+          <!-- Legs pedaling -->
+          <path d="M134 117 L119 134 L126 149" />
+          <path d="M144 115 L154 134 L142 150" />
+          <!-- Bicycle Frame -->
+          <path d="M98 97 L107 100 L96 146" />
+          <path d="M95 97 L104 97" /> <!-- Handlebar -->
+          <path d="M104 114 L145 114 L132 146 L104 114 Z" />
+          <path d="M145 114 L173 146 L132 146" />
+          <path d="M140 107 L153 107" stroke-width="3" /> <!-- Saddle -->
+          <path d="M146 107 L145 114" />
+          <!-- Front Wheel -->
+          <circle cx="91" cy="147" r="28" />
+          <circle cx="91" cy="147" r="3.5" fill="#111111" />
+          <path d="M91 119 V175 M63 147 H119 M71 127 L111 167 M111 127 L71 167" stroke-width="1" opacity="0.45" />
+          <!-- Rear Wheel -->
+          <circle cx="174" cy="147" r="28" />
+          <circle cx="174" cy="147" r="3.5" fill="#111111" />
+          <path d="M174 119 V175 M146 147 H202 M154 127 L194 167 M194 127 L154 167" stroke-width="1" opacity="0.45" />
+          <!-- Ground hairline -->
+          <path d="M46 176 H216" stroke-width="1.3" opacity="0.35" />
+        </svg>
+      </div>
+    </section>
+
+    <!-- 12. "YOU AND MAT MOHOL BD" COMMUNITY / UGC GALLERY -->
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-16">
+      <div class="text-center mb-8">
+        <h2 class="font-serif text-[32px] sm:text-[38px] text-[#111111]">You and Mat Mohol BD</h2>
+        <p class="text-[14px] text-rose mt-1.5">Tag <span class="font-medium text-burgundy">#MatMoholBD</span> to be featured in our Dhaka &amp; Bangladesh home edit</p>
+      </div>
+      <div id="community-gallery-track" class="flex gap-4 overflow-x-auto no-scrollbar scroll-smooth pb-2"></div>
+      <div class="mt-5 flex items-center justify-center gap-2" id="community-dots"></div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================
+       5-COLUMN FOOTER (#f7f2f2 Blush Surface — Exact Kukoon Layout)
+       ========================================================= -->
+  <footer class="bg-blush text-[#222222] pt-14 pb-8 border-t border-[#ece4e6]">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 pb-12">
+        <!-- Col 1 -->
+        <div>
+          <h3 class="font-semibold text-[14px] text-burgundy mb-4">Customer service</h3>
+          <ul class="space-y-2.5 text-[13.5px] text-[#4a353c]">
+            <li><button onclick="MMApp.openInfoModal('about')" class="hover:text-burgundy hover:underline">About Us</button></li>
+            <li><button onclick="MMApp.openInfoModal('faq')" class="hover:text-burgundy hover:underline">FAQs</button></li>
+            <li><button onclick="MMApp.openAccountModal()" class="hover:text-burgundy hover:underline">My Account</button></li>
+            <li><button onclick="MMApp.toggleChat(true)" class="hover:text-burgundy hover:underline">Contact Us</button></li>
+          </ul>
+        </div>
+        <!-- Col 2 -->
+        <div>
+          <h3 class="font-semibold text-[14px] text-burgundy mb-4">Size guides</h3>
+          <ul class="space-y-2.5 text-[13.5px] text-[#4a353c]">
+            <li><button onclick="MMApp.openSizeGuide('sizes')" class="hover:text-burgundy hover:underline">Rug Size Guide</button></li>
+            <li><button onclick="MMApp.openSizeGuide('care')" class="hover:text-burgundy hover:underline">Rug Care &amp; Wash Guide</button></li>
+            <li><button onclick="MMApp.openSizeGuide('runners')" class="hover:text-burgundy hover:underline">How to Measure Runners</button></li>
+          </ul>
+        </div>
+        <!-- Col 3 -->
+        <div>
+          <h3 class="font-semibold text-[14px] text-burgundy mb-4">Delivery &amp; Returns</h3>
+          <ul class="space-y-2.5 text-[13.5px] text-[#4a353c]">
+            <li><button onclick="MMApp.openAccountModal()" class="hover:text-burgundy hover:underline">Track Your Order</button></li>
+            <li><button onclick="MMApp.openSizeGuide('delivery')" class="hover:text-burgundy hover:underline">Dhaka &amp; BD Delivery</button></li>
+            <li><button onclick="MMApp.openSizeGuide('returns')" class="hover:text-burgundy hover:underline">30-Day Returns</button></li>
+          </ul>
+        </div>
+        <!-- Col 4 -->
+        <div>
+          <h3 class="font-semibold text-[14px] text-burgundy mb-4">Shopping with us</h3>
+          <ul class="space-y-2.5 text-[13.5px] text-[#4a353c]">
+            <li><button onclick="MMApp.openCurrencyModal()" class="hover:text-burgundy hover:underline">Change Currency</button></li>
+            <li><button onclick="MMApp.openVipModal()" class="hover:text-burgundy hover:underline">Get 20% Off VIP</button></li>
+            <li><button onclick="MMApp.openInfoModal('trade')" class="hover:text-burgundy hover:underline">Interior Designer Trade</button></li>
+            <li><button onclick="MMApp.openInfoModal('stores')" class="hover:text-burgundy hover:underline">Dhaka Showrooms</button></li>
+          </ul>
+        </div>
+        <!-- Col 5 -->
+        <div>
+          <h3 class="font-semibold text-[14px] text-burgundy mb-4">Visit &amp; Contact</h3>
+          <ul class="space-y-2.5 text-[13.5px] text-[#4a353c]">
+            <li class="leading-snug"><strong>RH Home Center</strong><br />Farmgate, Green Road, Dhaka-1205</li>
+            <li><a href="tel:+8801406188995" class="font-medium text-burgundy hover:underline">📞 01406-188995</a></li>
+            <li><a href="https://api.whatsapp.com/send?phone=8801406188995" target="_blank" rel="noopener" class="text-forest font-medium hover:underline">💬 WhatsApp Order</a></li>
+            <li><a href="mailto:info.dkazad80@gmail.com" class="hover:text-burgundy hover:underline break-all">info.dkazad80@gmail.com</a></li>
+            <li><span class="text-[12px] text-rose">Hours: Always Open</span></li>
+            <li class="pt-1"><a href="/admin" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-burgundy text-peach text-[11.5px] font-mono uppercase tracking-wider hover:bg-burgundy-hover transition">⚙ Admin Panel</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Middle Bar: Brand Emblem + Trust Badge + Social Icons -->
+      <div class="py-6 border-t border-[#e7dde0] flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-12 h-12 rounded-full object-contain shadow-sm ring-1 ring-[#7a4b1f]/20" />
+          <div class="leading-tight">
+            <p class="font-serif text-[18px] text-[#2a170c]">Mat Mohol BD</p>
+            <p class="font-mono text-[9.5px] uppercase tracking-[0.16em] text-rose">Your Home, Our Care · Farmgate, Dhaka</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 bg-[#111927] text-white px-5 py-2.5 rounded text-[12.5px]">
+          <span class="font-semibold">Rated 4.9 / 5</span>
+          <span class="text-[#00b67a] tracking-tight">★★★★★</span>
+          <span class="text-white/75">Verified BD Homes</span>
+        </div>
+        <div class="flex items-center gap-4 text-[18px] text-burgundy">
+          <a href="https://www.facebook.com/MatMoholBD/" target="_blank" rel="noopener" aria-label="Mat Mohol BD Facebook Page" title="Visit Mat Mohol BD on Facebook" class="hover:opacity-75 transition"><i class="fa-brands fa-facebook"></i></a>
+          <a href="https://api.whatsapp.com/send?phone=8801406188995" target="_blank" rel="noopener" aria-label="Mat Mohol BD WhatsApp" title="Order on WhatsApp: 01406-188995" class="hover:opacity-75 transition text-[#1f9d55]"><i class="fa-brands fa-whatsapp"></i></a>
+          <a href="mailto:info.dkazad80@gmail.com" aria-label="Email Mat Mohol BD" class="hover:opacity-75 transition"><i class="fa-solid fa-envelope"></i></a>
+          <a href="tel:+8801406188995" aria-label="Call Mat Mohol BD" class="hover:opacity-75 transition"><i class="fa-solid fa-phone"></i></a>
+        </div>
+      </div>
+
+      <!-- Bottom Bar: Bangladesh & International Payment Badges + Copyright -->
+      <div class="pt-6 border-t border-[#e7dde0] flex flex-col lg:flex-row items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2">
+          <span class="px-2.5 py-1 rounded bg-[#e2136e] text-white text-[11px] font-bold tracking-wide">bKash</span>
+          <span class="px-2.5 py-1 rounded bg-[#f15a24] text-white text-[11px] font-bold tracking-wide">Nagad</span>
+          <span class="px-2.5 py-1 rounded bg-[#8c3494] text-white text-[11px] font-bold tracking-wide">Rocket</span>
+          <span class="px-2.5 py-1 rounded bg-[#1a1f71] text-white text-[11px] font-bold italic tracking-wider">VISA</span>
+          <span class="px-2.5 py-1 rounded bg-[#111111] text-white text-[11px] font-semibold">Mastercard</span>
+          <span class="px-2.5 py-1 rounded bg-[#006fcf] text-white text-[11px] font-bold">AMEX</span>
+          <span class="px-2.5 py-1 rounded bg-white border border-[#d8cfd1] text-burgundy text-[11px] font-semibold">Cash on Delivery</span>
+        </div>
+        <p class="text-[12px] text-[#7a646b]">© 2026, Mat Mohol BD · RH Home Center, Farmgate, Green Road, Dhaka-1205 · 01406-188995</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       FLOATING SIGNATURE ELEMENTS
+       ========================================================= -->
+  <!-- Left-Edge Vertical Burgundy "Get 20% Off" Tab (Desktop & Tablet) -->
+  <button
+    onclick="MMApp.openVipModal()"
+    class="mm-vertical-tab hidden sm:block fixed left-0 top-[46%] -translate-y-1/2 z-30 bg-burgundy hover:bg-burgundy-hover text-white text-[12.5px] font-medium px-2.5 py-5 rounded-r-md shadow-lg transition"
+  >
+    Get 20% Off
+  </button>
+
+  <!-- Floating Side-by-Side Compare Bar (appears when items added via + Compare) -->
+  <div id="compare-floating-bar" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-30 bg-burgundy text-white px-4 sm:px-5 py-2.5 sm:py-3 rounded-full shadow-2xl flex items-center gap-3 sm:gap-4 border border-gold/40 max-w-[92vw]">
+    <span class="text-[12px] sm:text-[13px] font-medium whitespace-nowrap"><span id="compare-count">0</span> rugs selected</span>
+    <button onclick="MMApp.openCompareModal()" class="px-3.5 py-1.5 rounded-full bg-peach text-burgundy font-mono text-[10.5px] font-semibold uppercase tracking-wider hover:bg-white transition whitespace-nowrap">
+      Compare
+    </button>
+    <button onclick="MMApp.clearCompare()" aria-label="Clear compare" class="text-white/70 hover:text-white">
+      <i data-lucide="x" class="w-4 h-4"></i>
+    </button>
+  </div>
+
+  <!-- Bottom-Right Floating Chat / WhatsApp Launcher -->
+  <div class="fixed bottom-20 md:bottom-5 right-4 sm:right-5 z-30">
+    <button
+      id="chat-launcher-btn"
+      onclick="MMApp.toggleChat()"
+      aria-label="Chat with Mat Mohol BD Rug Stylist"
+      class="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-burgundy hover:bg-burgundy-hover text-white shadow-xl flex items-center justify-center transition hover:scale-105"
+    >
+      <i data-lucide="message-circle" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+      <span class="absolute -top-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#25D366] border-2 border-white flex items-center justify-center text-[10px] text-white">
+        <i class="fa-brands fa-whatsapp"></i>
+      </span>
+    </button>
+  </div>
+
+  <!-- Mobile Sticky Bottom App Navigation Bar (md:hidden) -->
+  <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-[#e8e0e2] h-[60px] grid grid-cols-5 items-center text-[10.5px] font-medium text-[#4a353c]">
+    <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center justify-center gap-0.5 text-burgundy">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span>Home</span>
+    </button>
+    <button onclick="MMApp.openCatalog({title:'All Carpets & Mats'})" class="flex flex-col items-center justify-center gap-0.5 hover:text-burgundy">
+      <i data-lucide="layout-grid" class="w-5 h-5"></i>
+      <span>Shop</span>
+    </button>
+    <button onclick="document.getElementById('mobile-search-bar').classList.remove('hidden'); document.getElementById('mobile-search-input').focus(); window.scrollTo({top:0,behavior:'smooth'});" class="flex flex-col items-center justify-center gap-0.5 hover:text-burgundy">
+      <i data-lucide="search" class="w-5 h-5"></i>
+      <span>Search</span>
+    </button>
+    <button onclick="MMApp.openDrawer('cart-drawer')" class="relative flex flex-col items-center justify-center gap-0.5 hover:text-burgundy">
+      <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+      <span>Bag</span>
+      <span id="mobile-bag-badge" class="hidden absolute top-1 right-3 min-w-[16px] h-[16px] px-1 rounded-full bg-burgundy text-white text-[9.5px] font-bold flex items-center justify-center">0</span>
+    </button>
+    <a href="https://api.whatsapp.com/send?phone=8801406188995" target="_blank" rel="noopener" class="flex flex-col items-center justify-center gap-0.5 text-[#128C7E]">
+      <i class="fa-brands fa-whatsapp text-[20px] leading-none"></i>
+      <span>WhatsApp</span>
+    </a>
+  </nav>
+
+  <!-- Rug Stylist Chat Widget -->
+  <div id="chat-widget" class="hidden fixed bottom-22 right-5 z-40 w-[330px] sm:w-[360px] bg-white rounded-2xl shadow-2xl border border-[#e7dde0] overflow-hidden" style="bottom: 88px;">
+    <div class="bg-burgundy text-white px-5 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-10 h-10 rounded-full object-contain bg-[#fdf8ef] ring-2 ring-gold/60 shrink-0" />
+        <div>
+          <p class="font-serif text-[18px] leading-tight">Mat Mohol BD</p>
+          <p class="text-[11px] text-peach/85">WhatsApp: 01406-188995 · Farmgate, Dhaka</p>
+        </div>
+      </div>
+      <button onclick="MMApp.toggleChat(false)" class="text-white/80 hover:text-white">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div id="chat-messages" class="p-4 h-[250px] overflow-y-auto space-y-3 bg-blush/50 text-[13px]">
+      <div class="bg-white p-3 rounded-xl rounded-tl-none shadow-sm border border-[#efe7e9] text-[#222222]">
+        Assalamu Alaikum! Welcome to <strong>Mat Mohol BD</strong> (RH Home Center, Farmgate, Green Road, Dhaka). Direct WhatsApp order: <a href="https://api.whatsapp.com/send?phone=8801406188995" target="_blank" class="text-forest font-semibold underline">01406-188995</a>.
+      </div>
+    </div>
+    <div class="p-3 bg-white border-t border-[#efe7e9] space-y-2">
+      <div class="flex flex-wrap gap-1.5">
+        <button onclick="MMApp.sendChatQuick('What rug size fits a 3-seater sofa?')" class="text-[11.5px] px-2.5 py-1 rounded-full bg-blush text-burgundy hover:bg-burgundy hover:text-white transition">Sofa rug size?</button>
+        <button onclick="MMApp.sendChatQuick('How fast is Dhaka delivery?')" class="text-[11.5px] px-2.5 py-1 rounded-full bg-blush text-burgundy hover:bg-burgundy hover:text-white transition">Dhaka delivery?</button>
+        <button onclick="MMApp.sendChatQuick('Where is your showroom?')" class="text-[11.5px] px-2.5 py-1 rounded-full bg-blush text-burgundy hover:bg-burgundy hover:text-white transition">Showroom address?</button>
+      </div>
+      <form id="chat-form" class="flex items-center gap-2">
+        <input id="chat-input" type="text" placeholder="Ask about rugs, jute, sizes..." class="flex-1 h-9 px-3.5 rounded-full bg-field text-[13px] focus:outline-none focus:ring-1 focus:ring-burgundy" />
+        <button type="submit" class="w-9 h-9 rounded-full bg-burgundy text-white flex items-center justify-center hover:bg-burgundy-hover">
+          <i data-lucide="send" class="w-4 h-4"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       DRAWERS & MODALS
+       ========================================================= -->
+
+  <!-- Mobile Navigation Drawer -->
+  <div id="mobile-drawer" class="mm-drawer-backdrop fixed inset-0 z-50 bg-black/45">
+    <div class="mm-drawer-panel-left w-[300px] max-w-[85vw] h-full bg-white flex flex-col">
+      <div class="px-5 py-4 border-b border-[#efe7e9] flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-9 h-9 rounded-full object-contain" />
+          <span class="font-serif text-[20px] text-burgundy">Mat Mohol BD</span>
+        </div>
+        <button id="close-mobile-drawer" class="p-1 text-[#444444]"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-2.5 text-[15px]">
+        <button data-open-catalog='{"title":"All Carpets & Mats"}' class="block w-full text-left py-2 border-b border-[#f3eeef] font-medium">All Products</button>
+        <p class="font-mono text-[10px] uppercase tracking-[0.16em] text-rose pt-2">Product Categories</p>
+        <button data-open-catalog='{"title":"Premium Carpet","category":"Premium Carpet"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">1. Premium Carpet</button>
+        <button data-open-catalog='{"title":"Floral Doormat","category":"Floral Doormat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">2. Floral Doormat</button>
+        <button data-open-catalog='{"title":"Prayer Mat","category":"Prayer Mat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">3. Prayer Mat</button>
+        <button data-open-catalog='{"title":"Kitchen Mat","category":"Kitchen Mat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">4. Kitchen Mat</button>
+        <button data-open-catalog='{"title":"Dining Runner","category":"Dining Runner"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">5. Dining Runner</button>
+        <button data-open-catalog='{"title":"Welcome Mat","category":"Welcome Mat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">6. Welcome Mat</button>
+        <button data-open-catalog='{"title":"Lifestyle Carpet","category":"Lifestyle Carpet"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">7. Lifestyle Carpet</button>
+        <button data-open-catalog='{"title":"Round Table Mat Set","category":"Round Table Mat Set"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">8. Round Table Mat Set</button>
+        <button data-open-catalog='{"title":"Outlet & Discounts","sale":true}' class="block w-full text-left py-2 text-burgundy font-semibold">Outlet — Up to 25% Off</button>
+      </div>
+      <div class="p-5 bg-blush text-[13px] space-y-2.5">
+        <button onclick="MMApp.openSizeGuide('sizes')" class="block text-burgundy underline">Rug Size Guide</button>
+        <button onclick="MMApp.openCurrencyModal()" class="block text-[#444444]">Switch Currency (BDT / USD / GBP)</button>
+        <a href="/admin" class="inline-flex items-center gap-1.5 text-burgundy font-semibold pt-1">⚙ Admin Panel Login →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-Over Shopping Bag Drawer -->
+  <div id="cart-drawer" class="mm-drawer-backdrop fixed inset-0 z-50 bg-black/45 flex justify-end">
+    <div class="mm-drawer-panel w-full max-w-[440px] h-full bg-white flex flex-col shadow-2xl">
+      <div class="px-6 py-4 border-b border-[#efe7e9] flex items-center justify-between">
+        <div>
+          <h3 class="font-serif text-[22px] text-[#111111]">Your Bag</h3>
+          <p id="cart-free-ship-msg" class="text-[12px] text-forest font-medium mt-0.5"></p>
+        </div>
+        <button onclick="MMApp.closeDrawer('cart-drawer')" class="p-1.5 text-[#555555] hover:text-burgundy">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Free Delivery Progress Bar -->
+      <div class="px-6 pt-3 pb-2 bg-blush/60">
+        <div class="w-full h-1.5 bg-[#e6dce0] rounded-full overflow-hidden">
+          <div id="cart-progress-bar" class="h-full bg-forest transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Items List -->
+      <div id="cart-items-list" class="flex-1 overflow-y-auto px-6 py-4 space-y-4"></div>
+
+      <!-- Footer: Promo Code + Totals + Checkout -->
+      <div id="cart-footer" class="border-t border-[#ece5e7] px-6 py-5 bg-blush/50 space-y-3.5">
+        <div class="flex gap-2">
+          <input id="promo-code-input" type="text" placeholder="Promo code (try MOHOL20)" class="flex-1 h-10 px-3.5 rounded-full bg-white border border-[#ddd3d6] text-[13px] focus:outline-none focus:border-burgundy" />
+          <button onclick="MMApp.applyPromoCode()" class="px-5 h-10 rounded-full bg-[#111111] hover:bg-burgundy text-white font-mono text-[11px] uppercase tracking-wider transition">Apply</button>
+        </div>
+        <div class="space-y-1.5 text-[13.5px]">
+          <div class="flex justify-between text-[#555555]">
+            <span>Subtotal</span>
+            <span id="cart-subtotal">৳0</span>
+          </div>
+          <div id="cart-discount-row" class="hidden flex justify-between text-forest font-medium">
+            <span>Promo (<span id="cart-promo-label">MOHOL20</span>)</span>
+            <span id="cart-discount-val">-৳0</span>
+          </div>
+          <div class="flex justify-between text-[#555555]">
+            <span>Delivery (Dhaka)</span>
+            <span id="cart-delivery-val">FREE</span>
+          </div>
+          <div class="flex justify-between text-[16px] font-semibold text-[#111111] pt-2 border-t border-[#e5dbde]">
+            <span>Total</span>
+            <span id="cart-total">৳0</span>
+          </div>
+        </div>
+        <button onclick="MMApp.openCheckoutModal()" class="mm-pill-btn w-full bg-burgundy text-peach py-3.5 text-center">
+          PROCEED TO CHECKOUT
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Collection / Interactive Shop Catalog Modal -->
+  <div id="catalog-modal" class="mm-modal-backdrop fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-6">
+    <div class="mm-modal-box bg-white rounded-2xl w-full max-w-[1220px] max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-6 py-4 border-b border-[#efe7e9] flex items-center justify-between gap-4">
+        <div>
+          <h3 id="catalog-title" class="font-serif text-[26px] text-[#111111]">All Rugs &amp; Mats</h3>
+          <p id="catalog-subtitle" class="text-[13px] text-rose">Showing curated pieces from Mat Mohol BD</p>
+        </div>
+        <button onclick="MMApp.closeModal('catalog-modal')" class="p-2 rounded-full hover:bg-blush text-[#333333]">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="px-6 py-3.5 bg-blush/70 border-b border-[#efe7e9] flex flex-wrap items-center gap-3 text-[13px]">
+        <select id="filter-category" class="h-9 px-3 rounded-full bg-white border border-burgundy/40 font-medium text-burgundy focus:outline-none">
+          <option value="">All Categories (8)</option>
+          <option value="Premium Carpet">1. Premium Carpet</option>
+          <option value="Floral Doormat">2. Floral Doormat</option>
+          <option value="Prayer Mat">3. Prayer Mat</option>
+          <option value="Kitchen Mat">4. Kitchen Mat</option>
+          <option value="Dining Runner">5. Dining Runner</option>
+          <option value="Welcome Mat">6. Welcome Mat</option>
+          <option value="Lifestyle Carpet">7. Lifestyle Carpet</option>
+          <option value="Round Table Mat Set">8. Round Table Mat Set</option>
+        </select>
+        <select id="filter-style" class="h-9 px-3 rounded-full bg-white border border-[#ddd3d6] focus:outline-none">
+          <option value="">All Styles</option>
+          <option value="Scandi">Scandi</option>
+          <option value="Vintage">Vintage</option>
+          <option value="Distressed">Distressed</option>
+          <option value="Geometric">Geometric</option>
+          <option value="Jute">Golden Jute</option>
+          <option value="Shaggy">Shaggy</option>
+          <option value="Traditional">Traditional</option>
+          <option value="Flatwoven">Flatwoven</option>
+          <option value="Kids">Kids</option>
+        </select>
+        <select id="filter-room" class="h-9 px-3 rounded-full bg-white border border-[#ddd3d6] focus:outline-none">
+          <option value="">All Rooms</option>
+          <option value="Living Room">Living Room</option>
+          <option value="Bedroom">Bedroom</option>
+          <option value="Hallway">Hallway</option>
+          <option value="Kitchen">Kitchen</option>
+          <option value="Dining">Dining</option>
+          <option value="Kids">Kids</option>
+          <option value="Outdoor">Outdoor</option>
+        </select>
+        <select id="filter-color" class="h-9 px-3 rounded-full bg-white border border-[#ddd3d6] focus:outline-none">
+          <option value="">All Colours</option>
+          <option value="Cream">Cream</option>
+          <option value="Beige">Beige</option>
+          <option value="Grey">Grey</option>
+          <option value="Pink">Pink / Blush</option>
+          <option value="Terracotta">Terracotta</option>
+          <option value="Green">Green / Sage</option>
+          <option value="Red">Crimson / Red</option>
+          <option value="Brown">Brown / Jute</option>
+          <option value="Multi">Multi</option>
+        </select>
+        <label class="inline-flex items-center gap-2 px-3.5 h-9 rounded-full bg-white border border-[#ddd3d6] cursor-pointer select-none">
+          <input id="filter-washable" type="checkbox" class="accent-burgundy" />
+          <span>Machine Washable Only</span>
+        </label>
+        <div class="ml-auto flex items-center gap-2">
+          <select id="filter-sort" class="h-9 px-3 rounded-full bg-white border border-[#ddd3d6] focus:outline-none">
+            <option value="featured">Sort: Featured</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="rating">Highest Rated</option>
+          </select>
+          <button onclick="MMApp.resetCatalogFilters()" class="text-[12px] text-burgundy underline px-2">Reset</button>
+        </div>
+      </div>
+
+      <!-- Product Grid -->
+      <div id="catalog-grid" class="flex-1 overflow-y-auto p-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5"></div>
+    </div>
+  </div>
+
+  <!-- Product Quick-View & Size Picker Modal -->
+  <div id="product-modal" class="mm-modal-backdrop fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3 sm:p-6">
+    <div class="mm-modal-box bg-white rounded-2xl w-full max-w-[920px] max-h-[90vh] overflow-y-auto shadow-2xl relative">
+      <button onclick="MMApp.closeModal('product-modal')" aria-label="Close quick view" class="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/90 hover:bg-blush flex items-center justify-center shadow">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div id="product-modal-body" class="grid grid-cols-1 md:grid-cols-2"></div>
+    </div>
+  </div>
+
+  <!-- Side-by-Side Compare Modal -->
+  <div id="compare-modal" class="mm-modal-backdrop fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3 sm:p-6">
+    <div class="mm-modal-box bg-white rounded-2xl w-full max-w-[960px] max-h-[88vh] overflow-hidden flex flex-col shadow-2xl">
+      <div class="px-6 py-4 border-b border-[#efe7e9] flex items-center justify-between">
+        <h3 class="font-serif text-[24px] text-[#111111]">Compare Rugs Side by Side</h3>
+        <button onclick="MMApp.closeModal('compare-modal')" class="p-1.5 rounded-full hover:bg-blush"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="compare-modal-body" class="p-6 overflow-auto"></div>
+    </div>
+  </div>
+
+  <!-- VIP 20% Off Modal -->
+  <div id="vip-modal" class="mm-modal-backdrop fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+    <div class="mm-modal-box bg-white rounded-2xl w-full max-w-[680px] overflow-hidden grid grid-cols-1 sm:grid-cols-12 shadow-2xl relative">
+      <button onclick="MMApp.closeModal('vip-modal')" class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="sm:col-span-5 bg-cover bg-center min-h-[200px]" style="background-image: url('assets/products/lifestyle-carpet-blue.jpg');"></div>
+      <div class="sm:col-span-7 p-7 sm:p-8 flex flex-col justify-center">
+        <div class="flex items-center gap-2.5 mb-2">
+          <img src="assets/logo-circle.png" alt="Mat Mohol BD" class="w-9 h-9 rounded-full object-contain shadow-sm" />
+          <span class="font-mono text-[11px] uppercase tracking-[0.15em] text-rose">Mat Mohol BD VIP Club</span>
+        </div>
+        <h3 class="font-serif text-[32px] leading-tight text-burgundy mb-2">Unlock 20% Off</h3>
+        <p class="text-[13.5px] text-[#555555] mb-5">Join 15,000+ Bangladeshi home lovers for exclusive early drops, Banani showroom invites, and 20% off orders ৳15,000+.</p>
+        <form id="vip-form" class="space-y-3">
+          <input id="vip-email" type="email" required placeholder="Enter your email address" class="w-full h-11 px-4 rounded-full bg-field text-[14px] focus:outline-none focus:ring-2 focus:ring-burgundy/25" />
+          <button type="submit" class="mm-pill-btn w-full bg-burgundy text-peach py-3.5">REVEAL MY 20% CODE</button>
+        </form>
+        <div id="vip-code-box" class="hidden mt-4 p-4 rounded-xl bg-blush border border-border-rose text-center">
+          <p class="text-[12px] text-rose mb-1">Your VIP Discount Code:</p>
+          <div class="flex items-center justify-center gap-3">
+            <span class="font-mono text-[20px] font-bold tracking-[0.16em] text-burgundy">MOHOL20</span>
+            <button onclick="MMApp.copyPromo()" class="px-3 py-1 rounded-full bg-burgundy text-white text-[11px] font-mono uppercase">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal (Bangladesh Payment Methods) -->
+  <div id="checkout-modal" class="mm-modal-backdrop fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+    <div class="mm-modal-box bg-white rounded-2xl w-full max-w-[540px] max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative">
+      <button onclick="MMApp.closeModal('checkout-modal')" class="absolute top-4 right-4 p-1.5 rounded-full hover:bg-blush"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <div id="checkout-form-view">
+        <span class="font-mono text-[11px] uppercase tracking-[0.15em] text-rose">Live API Checkout</span>
+        <h3 class="font-serif text-[28px] text-burgundy mb-4">Delivery &amp; Payment</h3>
+        <form id="checkout-form" class="space-y-3.5 text-[14px]">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="chk-name" required type="text" placeholder="Full Name" class="h-11 px-4 rounded-lg bg-field focus:outline-none focus:ring-1 focus:ring-burgundy" />
+            <input id="chk-phone" required type="tel" placeholder="Phone (e.g. 01406-188995)" class="h-11 px-4 rounded-lg bg-field focus:outline-none focus:ring-1 focus:ring-burgundy" />
+          </div>
+          <input id="chk-address" required type="text" placeholder="Full Address (e.g. Farmgate, Green Road, Dhaka-1205)" class="w-full h-11 px-4 rounded-lg bg-field focus:outline-none focus:ring-1 focus:ring-burgundy" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <select id="chk-district" class="h-11 px-3 rounded-lg bg-field focus:outline-none">
+              <option value="Dhaka Metro">Dhaka Metro (Same-Day / Next-Day)</option>
+              <option value="Chattogram">Chattogram (2–3 Days)</option>
+              <option value="Sylhet">Sylhet (2–3 Days)</option>
+              <option value="Rajshahi">Rajshahi / Khulna (3–4 Days)</option>
+              <option value="Outside Dhaka">Other District (3–4 Days)</option>
+            </select>
+            <input id="chk-email" type="email" placeholder="Email (Optional)" class="h-11 px-4 rounded-lg bg-field focus:outline-none" />
+          </div>
+          <div class="pt-2">
+            <p class="font-medium text-[13px] mb-2">Select Enabled Payment Gateway</p>
+            <div id="checkout-gateways-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-blush flex items-center justify-between font-semibold text-burgundy">
+            <span>Order Total</span>
+            <span id="checkout-summary-total">৳0</span>
+          </div>
+          <button id="checkout-submit-btn" type="submit" class="mm-pill-btn w-full bg-burgundy text-peach py-3.5 mt-2">
+            CONFIRM &amp; PROCEED
+          </button>
+        </form>
+      </div>
+
+      <!-- Sandbox / Gateway Payment Verification View (bKash / Nagad / SSLCommerz / Stripe) -->
+      <div id="checkout-gateway-view" class="hidden space-y-4">
+        <div class="flex items-center justify-between border-b border-[#efe7e9] pb-3">
+          <div>
+            <span id="gw-modal-badge" class="inline-block px-2.5 py-0.5 rounded text-white text-[11px] font-bold">bKash</span>
+            <h3 id="gw-modal-title" class="font-serif text-[24px] text-[#111111] mt-1">Complete Payment</h3>
+          </div>
+          <span id="gw-modal-mode" class="text-[11px] font-mono uppercase px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Sandbox</span>
+        </div>
+        <div class="p-4 rounded-xl bg-blush text-[13.5px] space-y-1.5">
+          <div class="flex justify-between"><span>Order Reference</span><strong id="gw-order-ref" class="font-mono text-burgundy">MM-0000</strong></div>
+          <div class="flex justify-between"><span>Merchant Number</span><strong id="gw-merchant-num" class="font-mono">01406-188995</strong></div>
+          <div class="flex justify-between text-[16px] pt-1 border-t border-[#e7dce0]"><span>Payable Amount</span><strong id="gw-amount" class="text-burgundy">৳0</strong></div>
+        </div>
+        <form id="gateway-confirm-form" class="space-y-3 text-[13.5px]">
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Your Wallet Number / Card Last 4 Digits</label>
+            <input id="gw-payer-input" required type="text" placeholder="e.g. 017XXXXXXXX" class="w-full h-11 px-4 rounded-lg bg-field focus:outline-none focus:ring-1 focus:ring-burgundy" />
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1">Transaction ID (TrxID) — or leave blank for auto Sandbox TrxID</label>
+            <input id="gw-trx-input" type="text" placeholder="e.g. BKX904821 (optional in sandbox)" class="w-full h-11 px-4 rounded-lg bg-field font-mono focus:outline-none focus:ring-1 focus:ring-burgundy" />
+          </div>
+          <button type="submit" class="mm-pill-btn w-full bg-forest hover:bg-burgundy text-white py-3.5">
+            VERIFY &amp; COMPLETE PAYMENT
+          </button>
+        </form>
+      </div>
+
+      <div id="checkout-success-view" class="hidden text-center py-6 space-y-4">
+        <div class="w-16 h-16 rounded-full bg-forest text-white flex items-center justify-center mx-auto">
+          <i data-lucide="check" class="w-8 h-8"></i>
+        </div>
+        <h3 class="font-serif text-[30px] text-burgundy">Order Confirmed!</h3>
+        <p class="text-[14px] text-[#555555]">Thank you for shopping with <strong>Mat Mohol BD</strong>. Your order <span id="order-ref" class="font-mono font-semibold text-burgundy">MM-8492</span> has been saved to our system.<br/><span id="order-trx-line" class="text-[12.5px] text-forest font-mono"></span></p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button onclick="MMApp.closeModal('checkout-modal')" class="mm-pill-btn bg-burgundy text-peach px-7 py-3">CONTINUE SHOPPING</button>
+          <a href="/admin" target="_blank" class="px-5 py-3 rounded-full border border-burgundy/30 text-burgundy text-[12px] font-mono uppercase">View in Admin ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Currency Switcher Modal -->
+  <div id="currency-modal" class="mm-modal-backdrop fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="mm-modal-box bg-white rounded-2xl w-full max-w-[380px] p-6 shadow-2xl relative">
+      <button onclick="MMApp.closeModal('currency-modal')" class="absolute top-4 right-4 p-1 rounded-full hover:bg-blush"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <h3 class="font-serif text-[24px] text-burgundy mb-1">Region &amp; Currency</h3>
+      <p class="text-[13px] text-rose mb-4">Prices update instantly across Mat Mohol BD</p>
+      <div class="space-y-2.5" id="currency-options"></div>
+    </div>
+  </div>
+
+  <!-- Size Guide / Info Modal -->
+  <div id="info-modal" class="mm-modal-backdrop fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="mm-modal-box bg-white rounded-2xl w-full max-w-[640px] max-h-[85vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative">
+      <button onclick="MMApp.closeModal('info-modal')" class="absolute top-4 right-4 p-1.5 rounded-full hover:bg-blush"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <div id="info-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-6 left-6 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- Scripts -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
