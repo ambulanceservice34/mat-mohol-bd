@@ -116,6 +116,11 @@ ALTER TABLE public.mm_payment_gateways ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mm_coupons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mm_settings ENABLE ROW LEVEL SECURITY;
 
+-- Grant full access to service_role (used securely by Vercel Serverless API)
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+
 -- Public Storage Bucket for Admin Media Library uploads
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('mm-media', 'mm-media', true)
