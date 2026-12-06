@@ -1301,10 +1301,6 @@ const MMApp = (() => {
         <button type="submit" class="mm-pill-btn w-full bg-burgundy text-peach py-3.5">TRACK LIVE ORDER STATUS</button>
       </form>
       <div id="track-order-results" class="mt-4 space-y-2.5 text-[13px]"></div>
-      <div class="mt-5 pt-4 border-t border-[#efe7e9] flex items-center justify-between text-[12.5px]">
-        <span class="text-rose">Store Owner?</span>
-        <a href="/admin" class="font-semibold text-burgundy underline">Open WordPress-Style Admin Panel →</a>
-      </div>
     `;
     openModal('info-modal');
   }
