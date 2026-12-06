@@ -1352,8 +1352,8 @@ const MMApp = (() => {
       { id: 'cod', name: 'Cash on Delivery (COD)', badge: 'COD', color: '#450e22', mode: 'live' }
     ];
     const logoMap = {
-      bkash: '/assets/payments/bkash.svg',
-      nagad: '/assets/payments/nagad.svg',
+      bkash: '/assets/payments/bkash.svg?v=2',
+      nagad: '/assets/payments/nagad.svg?v=2',
       rocket: '/assets/payments/rocket.svg',
       cod: '/assets/payments/cod.svg',
       sslcommerz: '/assets/payments/visa.svg',
