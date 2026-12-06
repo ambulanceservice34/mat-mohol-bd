@@ -1351,13 +1351,24 @@ const MMApp = (() => {
     const gws = state.paymentGateways.length ? state.paymentGateways : [
       { id: 'cod', name: 'Cash on Delivery (COD)', badge: 'COD', color: '#450e22', mode: 'live' }
     ];
-    grid.innerHTML = gws.map((g, idx) => `
-      <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#e3d7da] cursor-pointer hover:border-burgundy bg-white transition">
-        <input type="radio" name="paymethod" value="${g.id}" ${idx === 0 ? 'checked' : ''} class="accent-burgundy shrink-0" />
-        <span class="px-2 py-0.5 rounded text-white text-[10.5px] font-bold shrink-0" style="background:${g.color}">${g.badge}</span>
-        <span class="text-[12.5px] font-medium truncate">${g.name}</span>
-      </label>
-    `).join('');
+    const logoMap = {
+      bkash: '/assets/payments/bkash.svg',
+      nagad: '/assets/payments/nagad.svg',
+      rocket: '/assets/payments/rocket.svg',
+      cod: '/assets/payments/cod.svg',
+      sslcommerz: '/assets/payments/visa.svg',
+      stripe: '/assets/payments/mastercard.svg'
+    };
+    grid.innerHTML = gws.map((g, idx) => {
+      const logo = logoMap[g.id];
+      return `
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#e3d7da] cursor-pointer hover:border-burgundy bg-white transition">
+          <input type="radio" name="paymethod" value="${g.id}" ${idx === 0 ? 'checked' : ''} class="accent-burgundy shrink-0" />
+          ${logo ? `<img src="${logo}" alt="${g.badge}" class="h-6 w-auto object-contain shrink-0" />` : `<span class="px-2 py-0.5 rounded text-white text-[10.5px] font-bold shrink-0" style="background:${g.color}">${g.badge}</span>`}
+          <span class="text-[12.5px] font-medium truncate">${g.name}</span>
+        </label>
+      `;
+    }).join('');
   }
 
   function openCheckoutModal() {
