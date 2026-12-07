@@ -654,7 +654,7 @@ const MMApp = (() => {
           </a>
           <button type="button" onclick="MMApp.shareToMessenger(decodeURIComponent('${encUrl}'), decodeURIComponent('${encText}'))" title="Share on Messenger" aria-label="Share on Messenger" class="${btnBase} hover:bg-[#0084FF] hover:border-[#0084FF] hover:text-white cursor-pointer">
             <i class="fa-brands fa-facebook-messenger"></i>
-          </a>
+          </button>
           <a href="${waHref}" target="_blank" rel="noopener noreferrer" title="Share on WhatsApp" aria-label="Share on WhatsApp" class="w-10 h-10 rounded-full border border-[#25D366] bg-[#25D366] text-white inline-flex items-center justify-center text-[18px] shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#1fb857] hover:shadow-md">
             <i class="fa-brands fa-whatsapp"></i>
           </a>
