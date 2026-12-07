@@ -614,57 +614,157 @@ const MMApp = (() => {
     renderProductDetailPage();
   }
 
+  function copyTextQuietly(str) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(str).catch(() => {});
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch {}
+    return Promise.resolve();
+  }
+
+  function shareNative(url, text, title = 'Mat Mohol BD') {
+    const shareUrl = url || window.location.href;
+    const shareText = text || document.title || 'Mat Mohol BD — Premium Carpets & Mats';
+    if (navigator.share) {
+      navigator.share({ title, text: shareText, url: shareUrl }).catch((err) => {
+        if (err && err.name !== 'AbortError') {
+          copyTextQuietly(`${shareText}\n${shareUrl}`);
+          toast('Link copied! Paste anywhere to share');
+        }
+      });
+      return;
+    }
+    copyTextQuietly(`${shareText}\n${shareUrl}`);
+    toast('Link copied! Ready to paste & share');
+  }
+
+  function shareCurrentPage() {
+    const p = state.activeProduct;
+    if (state.currentView === 'product' && p) {
+      const sz = (p.sizes && p.sizes[state.selectedSizeIdx]) || { label: 'Standard', price: p.minPrice };
+      return shareNative(
+        window.location.href,
+        `Check out ${p.name} (${sz.label}) — ${formatMoney(sz.price)} at Mat Mohol BD!`,
+        `${p.name} — Mat Mohol BD`
+      );
+    }
+    return shareNative(window.location.href, document.title || 'Mat Mohol BD', 'Mat Mohol BD');
+  }
+
   function shareToMessenger(url, text) {
     const shareText = `${text}\n${url}`;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(shareText).catch(() => {});
-    }
+    copyTextQuietly(shareText);
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     if (isMobile) {
-      window.location.href = `fb-messenger://share/?link=${encodeURIComponent(url)}`;
+      let appOpened = false;
+      const onVis = () => {
+        if (document.hidden) appOpened = true;
+      };
+      document.addEventListener('visibilitychange', onVis, { once: true });
+      window.location.href = `fb-messenger://share?link=${encodeURIComponent(url)}`;
       setTimeout(() => {
-        window.open('https://www.messenger.com/', '_blank', 'noopener');
-      }, 900);
+        document.removeEventListener('visibilitychange', onVis);
+        if (!appOpened) {
+          if (navigator.share) {
+            navigator.share({ title: 'Mat Mohol BD', text, url }).catch(() => {});
+          } else {
+            window.open('https://www.messenger.com/', '_blank', 'noopener');
+          }
+        }
+      }, 1100);
+      toast('Opening Messenger… link also copied!');
     } else {
       window.open('https://www.messenger.com/', '_blank', 'noopener');
+      toast('Link copied! Paste & send in Messenger');
     }
-    toast('Link copied! Paste & send in Messenger');
   }
 
   function buildSocialShareBar({ url, text, label = 'SHARE', center = false, sublabel = '' }) {
     const safeUrl = url || window.location.origin;
     const safeText = text || 'Mat Mohol BD — Premium Carpets, Prayer Mats & Home Rugs';
     const fbHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(safeUrl)}&quote=${encodeURIComponent(safeText)}`;
-    const waHref = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${safeText}\n${safeUrl}`)}`;
+    const waHref = `https://wa.me/?text=${encodeURIComponent(`${safeText}\n${safeUrl}`)}`;
     const tgHref = `https://t.me/share/url?url=${encodeURIComponent(safeUrl)}&text=${encodeURIComponent(safeText)}`;
     const liHref = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(safeUrl)}`;
     const encUrl = encodeURIComponent(safeUrl);
     const encText = encodeURIComponent(safeText);
 
-    const btnBase = 'w-10 h-10 rounded-full border border-[#e3d9dc] bg-white text-[#222222] inline-flex items-center justify-center text-[16px] shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md';
-    return `
-      <div class="${center ? 'flex flex-col items-center gap-2.5' : 'flex flex-wrap items-center gap-2.5'}">
-        <div class="${center ? 'text-center' : ''}">
-          <span class="font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7a646b]">${label}</span>
-          ${sublabel ? `<p class="text-[12px] text-[#666666] mt-0.5">${sublabel}</p>` : ''}
-        </div>
-        <div class="flex items-center ${center ? 'justify-center' : ''} gap-2.5">
-          <a href="${fbHref}" target="_blank" rel="noopener noreferrer" title="Share on Facebook" aria-label="Share on Facebook" class="${btnBase} hover:bg-[#1877F2] hover:border-[#1877F2] hover:text-white">
+    const circleBase = 'mm-share-btn w-11 h-11 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center text-[18px] sm:text-[16px] shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md';
+    const lblClass = center
+      ? 'text-[10px] font-medium text-[#6b555c] mt-1 leading-none'
+      : 'text-[10px] font-medium text-[#6b555c] mt-1 leading-none sm:hidden';
+    const itemWrap = 'flex flex-col items-center justify-center min-w-0';
+
+    const iconsHtml = `
+      <div class="grid grid-cols-5 gap-1.5 w-full sm:w-auto sm:flex sm:items-center ${center ? 'sm:justify-center sm:gap-3' : 'sm:gap-2.5'}">
+        <a href="${fbHref}" target="_blank" rel="noopener noreferrer" title="Share on Facebook" aria-label="Share on Facebook" class="${itemWrap} group">
+          <span class="${circleBase} border border-[#1877F2]/25 bg-[#1877F2]/10 text-[#1877F2] sm:border-[#e3d9dc] sm:bg-white sm:text-[#222222] group-hover:bg-[#1877F2] group-hover:border-[#1877F2] group-hover:text-white">
             <i class="fa-brands fa-facebook-f"></i>
-          </a>
-          <button type="button" onclick="MMApp.shareToMessenger(decodeURIComponent('${encUrl}'), decodeURIComponent('${encText}'))" title="Share on Messenger" aria-label="Share on Messenger" class="${btnBase} hover:bg-[#0084FF] hover:border-[#0084FF] hover:text-white cursor-pointer">
+          </span>
+          <span class="${lblClass}">Facebook</span>
+        </a>
+        <button type="button" onclick="MMApp.shareToMessenger(decodeURIComponent('${encUrl}'), decodeURIComponent('${encText}'))" title="Share on Messenger" aria-label="Share on Messenger" class="${itemWrap} group cursor-pointer">
+          <span class="${circleBase} border border-[#0084FF]/25 bg-[#0084FF]/10 text-[#0084FF] sm:border-[#e3d9dc] sm:bg-white sm:text-[#222222] group-hover:bg-[#0084FF] group-hover:border-[#0084FF] group-hover:text-white">
             <i class="fa-brands fa-facebook-messenger"></i>
-          </button>
-          <a href="${waHref}" target="_blank" rel="noopener noreferrer" title="Share on WhatsApp" aria-label="Share on WhatsApp" class="w-10 h-10 rounded-full border border-[#25D366] bg-[#25D366] text-white inline-flex items-center justify-center text-[18px] shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#1fb857] hover:shadow-md">
+          </span>
+          <span class="${lblClass}">Messenger</span>
+        </button>
+        <a href="${waHref}" target="_blank" rel="noopener noreferrer" title="Share on WhatsApp" aria-label="Share on WhatsApp" class="${itemWrap} group">
+          <span class="mm-share-btn w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-[#25D366] bg-[#25D366] text-white inline-flex items-center justify-center text-[20px] sm:text-[18px] shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#1fb857] hover:shadow-md">
             <i class="fa-brands fa-whatsapp"></i>
-          </a>
-          <a href="${tgHref}" target="_blank" rel="noopener noreferrer" title="Share on Telegram" aria-label="Share on Telegram" class="${btnBase} hover:bg-[#26A5E4] hover:border-[#26A5E4] hover:text-white">
+          </span>
+          <span class="${lblClass} text-[#128C7E] font-semibold">WhatsApp</span>
+        </a>
+        <a href="${tgHref}" target="_blank" rel="noopener noreferrer" title="Share on Telegram" aria-label="Share on Telegram" class="${itemWrap} group">
+          <span class="${circleBase} border border-[#26A5E4]/25 bg-[#26A5E4]/10 text-[#26A5E4] sm:border-[#e3d9dc] sm:bg-white sm:text-[#222222] group-hover:bg-[#26A5E4] group-hover:border-[#26A5E4] group-hover:text-white">
             <i class="fa-brands fa-telegram"></i>
-          </a>
-          <a href="${liHref}" target="_blank" rel="noopener noreferrer" title="Share on LinkedIn" aria-label="Share on LinkedIn" class="${btnBase} hover:bg-[#0A66C2] hover:border-[#0A66C2] hover:text-white">
+          </span>
+          <span class="${lblClass}">Telegram</span>
+        </a>
+        <a href="${liHref}" target="_blank" rel="noopener noreferrer" title="Share on LinkedIn" aria-label="Share on LinkedIn" class="${itemWrap} group">
+          <span class="${circleBase} border border-[#0A66C2]/25 bg-[#0A66C2]/10 text-[#0A66C2] sm:border-[#e3d9dc] sm:bg-white sm:text-[#222222] group-hover:bg-[#0A66C2] group-hover:border-[#0A66C2] group-hover:text-white">
             <i class="fa-brands fa-linkedin-in"></i>
-          </a>
+          </span>
+          <span class="${lblClass}">LinkedIn</span>
+        </a>
+      </div>
+    `;
+
+    if (center) {
+      return `
+        <div class="flex flex-col items-center gap-3 w-full">
+          <div class="text-center">
+            <span class="font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-burgundy">${label}</span>
+            ${sublabel ? `<p class="text-[11.5px] sm:text-[12px] text-[#666666] mt-0.5 leading-snug">${sublabel}</p>` : ''}
+          </div>
+          ${iconsHtml}
+          <button type="button" onclick="MMApp.shareNative(decodeURIComponent('${encUrl}'), decodeURIComponent('${encText}'))" class="mm-share-btn inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#dfd3d7] hover:border-burgundy text-[12px] font-medium text-burgundy shadow-xs transition">
+            <i class="fa-solid fa-share-nodes text-[12px]"></i>
+            <span>More Apps / Copy Link</span>
+          </button>
         </div>
+      `;
+    }
+
+    return `
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full">
+        <div class="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+          <span class="font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7a646b]">${label}</span>
+          <button type="button" onclick="MMApp.shareNative(decodeURIComponent('${encUrl}'), decodeURIComponent('${encText}'))" class="mm-share-btn sm:hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blush border border-[#e3d7da] text-[11.5px] font-medium text-burgundy">
+            <i class="fa-solid fa-share-nodes text-[11px]"></i>
+            <span>More / Copy</span>
+          </button>
+        </div>
+        ${iconsHtml}
       </div>
     `;
   }
@@ -1880,6 +1980,8 @@ const MMApp = (() => {
     resetCategoryPageFilters,
     copyCurrentUrl,
     shareToMessenger,
+    shareNative,
+    shareCurrentPage,
     openCatalog,
     resetCatalogFilters,
     openProductModal,

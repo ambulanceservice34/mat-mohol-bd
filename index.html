@@ -330,8 +330,8 @@
             <span>›</span>
             <span id="pdp-breadcrumb-name" class="text-burgundy font-medium truncate max-w-[260px] sm:max-w-[440px]">Product</span>
           </nav>
-          <button onclick="MMApp.copyCurrentUrl()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[12px] font-medium text-burgundy transition">
-            <i data-lucide="link" class="w-3.5 h-3.5"></i> Copy Product Link
+          <button onclick="MMApp.shareCurrentPage()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white active:scale-95 text-[12px] font-medium text-burgundy transition touch-manipulation">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i> <span>Share / Copy Link</span>
           </button>
         </div>
 
@@ -1173,7 +1173,7 @@
         </div>
         <h3 class="font-serif text-[30px] text-burgundy">Order Confirmed!</h3>
         <p class="text-[14px] text-[#555555]">Thank you for shopping with <strong>Mat Mohol BD</strong>. Your order <span id="order-ref" class="font-mono font-semibold text-burgundy">MM-8492</span> has been saved to our system.<br/><span id="order-trx-line" class="text-[12.5px] text-forest font-mono"></span></p>
-        <div id="order-success-share-box" class="py-3.5 px-4 rounded-2xl bg-blush/80 border border-[#ebe0e3]"></div>
+        <div id="order-success-share-box" class="py-4 px-3 sm:px-4 rounded-2xl bg-blush/85 border border-[#ebe0e3]"></div>
         <div class="flex flex-wrap justify-center gap-2 pt-1">
           <button onclick="MMApp.closeModal('checkout-modal')" class="mm-pill-btn bg-burgundy text-peach px-7 py-3">CONTINUE SHOPPING</button>
         </div>
@@ -1199,8 +1199,8 @@
     </div>
   </div>
 
-  <!-- Toast Container -->
-  <div id="toast-container" class="fixed bottom-6 left-6 z-50 space-y-2 pointer-events-none"></div>
+  <!-- Toast Container (elevated above mobile bottom nav & modals) -->
+  <div id="toast-container" class="fixed bottom-20 sm:bottom-6 left-4 right-4 sm:left-6 sm:right-auto z-[60] space-y-2 pointer-events-none flex flex-col items-center sm:items-start"></div>
 
   <!-- Scripts (root-absolute so /category/* and /product/* load cleanly on refresh) -->
   <script src="/data.js"></script>

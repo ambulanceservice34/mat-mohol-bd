@@ -255,12 +255,36 @@ body {
 /* Mobile responsive bottom bar & safe area polish */
 @media (max-width: 767px) {
   body {
-    padding-bottom: 68px;
+    padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
   }
   .mm-pill-btn {
     font-size: 0.72rem;
     letter-spacing: 0.1em;
   }
+  /* Mobile bottom-sheet style for checkout modal */
+  #checkout-modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+  #checkout-modal .mm-modal-box {
+    border-radius: 1.5rem 1.5rem 0 0;
+    max-height: 92dvh;
+    padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    transform: translateY(24px);
+  }
+  #checkout-modal.open .mm-modal-box {
+    transform: translateY(0);
+  }
+}
+
+/* Mobile-optimized social share buttons */
+.mm-share-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.mm-share-btn:active {
+  transform: scale(0.9);
 }
 
 /* Smooth snap for touch carousels */
