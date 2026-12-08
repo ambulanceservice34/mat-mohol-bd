@@ -67,6 +67,27 @@ const MMApp = (() => {
     return getImg(p?.roomImageUrl || p?.roomImageKey || p?.imageUrl || p?.imageKey);
   }
 
+  function getProdVideo(p) {
+    if (!p) return null;
+    const media = (DATA.productMedia && DATA.productMedia[p.id]) || null;
+    const raw = p.videoUrl || (media && media.videoUrl) || null;
+    return raw ? normalizeAssetUrl(raw) : null;
+  }
+
+  function getProdGallery(p) {
+    if (!p) return [];
+    const media = (DATA.productMedia && DATA.productMedia[p.id]) || null;
+    if (media && Array.isArray(media.gallery) && media.gallery.length) {
+      return media.gallery.map((g) => ({ label: g.label, src: getImg(g.src) }));
+    }
+    const list = [{ label: 'Product View', src: getProdImg(p) }];
+    const room = getProdRoomImg(p);
+    if (room && room !== list[0].src) {
+      list.push({ label: 'Detail / Room View', src: room });
+    }
+    return list;
+  }
+
   function slugify(str) {
     return String(str || '')
       .toLowerCase()
@@ -158,6 +179,7 @@ const MMApp = (() => {
     const isComparing = state.compareIds.includes(p.id);
     const widthClass = compact ? 'w-full' : 'w-[215px] sm:w-[235px] shrink-0';
     const pUrl = getProductUrl(p);
+    const hasVideo = Boolean(getProdVideo(p));
     return `
       <article class="mm-product-card ${widthClass} group flex flex-col">
         <div class="relative aspect-square mm-rug-frame rounded-md overflow-hidden cursor-pointer mb-2.5">
@@ -165,6 +187,7 @@ const MMApp = (() => {
             <img src="${getProdImg(p)}" alt="${p.name}" loading="lazy" class="mm-product-img w-full h-full object-cover" />
           </a>
           ${p.badge ? `<span class="absolute top-0 left-0 bg-rose text-white text-[11px] font-medium px-2.5 py-1 tracking-[0.01em] pointer-events-none">${p.badge}</span>` : ''}
+          ${hasVideo ? `<span class="absolute top-2 right-2 bg-black/70 backdrop-blur-xs text-white text-[10.5px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 pointer-events-none"><i class="fa-solid fa-play text-[8.5px]"></i> Video</span>` : ''}
           <button
             onclick="event.stopPropagation(); MMApp.toggleCompare('${p.id}')"
             class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium shadow-sm transition ${isComparing ? 'bg-burgundy text-white' : 'bg-white/95 text-mauve hover:text-burgundy'}"
@@ -338,9 +361,55 @@ const MMApp = (() => {
     }
   }
 
+  /* ---------------- 6B. Real Product Video Showcase ---------------- */
+  function renderVideoShowcase() {
+    const track = document.getElementById('video-showcase-track');
+    if (!track || !DATA.videoShowcase) return;
+    track.innerHTML = DATA.videoShowcase.map((v) => {
+      const p = getProduct(v.productId);
+      const pUrl = getProductUrl(p);
+      return `
+        <article class="shrink-0 w-[285px] sm:w-[320px] bg-white rounded-2xl overflow-hidden border border-[#ece2e5] shadow-sm flex flex-col">
+          <div class="relative aspect-[4/3] bg-black overflow-hidden">
+            <video
+              controls
+              playsinline
+              preload="metadata"
+              poster="${getImg(v.posterUrl)}"
+              class="w-full h-full object-cover"
+            >
+              <source src="${normalizeAssetUrl(v.videoUrl)}" type="video/mp4" />
+            </video>
+            <span class="absolute top-2.5 left-2.5 bg-burgundy/90 text-peach text-[10.5px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full pointer-events-none">
+              ${v.category}
+            </span>
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+            <div>
+              <a href="${pUrl}" onclick="event.preventDefault(); MMApp.navigateProduct('${p.id}')" class="font-serif text-[18px] leading-snug text-[#111111] hover:text-burgundy hover:underline block">
+                ${v.title}
+              </a>
+              <p class="text-[12px] text-rose mt-0.5">${v.subtitle}</p>
+            </div>
+            <div class="flex items-center justify-between pt-2.5 border-t border-[#f3ecef]">
+              <div>
+                <span class="text-[11px] text-rose block">Starts from</span>
+                <span class="text-[15px] font-semibold text-burgundy">${formatMoney(p.minPrice)}</span>
+              </div>
+              <a href="${pUrl}" onclick="event.preventDefault(); MMApp.navigateProduct('${p.id}')" class="mm-pill-btn bg-burgundy text-peach px-4 py-2 text-[10.5px]">
+                VIEW PRODUCT →
+              </a>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
   /* ---------------- 6-12. Featured, Press, Cushions, Collabs, Community ---------------- */
   function renderFeaturedAndCollections() {
     document.getElementById('featured-rugs-track').innerHTML = DATA.featuredLooks.map((item) => buildLookCard(item, true)).join('');
+    renderVideoShowcase();
 
     document.getElementById('press-logos-row').innerHTML = DATA.pressLogos.map((logo) => `
       <div class="text-center opacity-70 hover:opacity-100 transition select-none">
@@ -769,6 +838,39 @@ const MMApp = (() => {
     `;
   }
 
+  function switchPdpMedia(type, src, thumbIdx) {
+    const imgEl = document.getElementById('pdp-page-main-img');
+    const vidEl = document.getElementById('pdp-page-main-video');
+    const watchBtn = document.getElementById('pdp-watch-vid-btn');
+    if (!imgEl) return;
+    if (type === 'video' && vidEl) {
+      imgEl.classList.add('hidden');
+      vidEl.classList.remove('hidden');
+      if (watchBtn) watchBtn.classList.add('hidden');
+      if (vidEl.getAttribute('data-src') !== src) {
+        vidEl.src = src;
+        vidEl.setAttribute('data-src', src);
+      }
+      vidEl.play().catch(() => {});
+    } else {
+      if (vidEl) {
+        vidEl.pause();
+        vidEl.classList.add('hidden');
+      }
+      if (watchBtn) watchBtn.classList.remove('hidden');
+      imgEl.src = src;
+      imgEl.classList.remove('hidden');
+    }
+    document.querySelectorAll('.pdp-media-thumb').forEach((btn) => {
+      const active = Number(btn.dataset.thumbIdx) === Number(thumbIdx);
+      btn.classList.toggle('border-burgundy', active);
+      btn.classList.toggle('border-2', active);
+      btn.classList.toggle('ring-1', active);
+      btn.classList.toggle('ring-burgundy/40', active);
+      btn.classList.toggle('border-[#e3d7da]', !active);
+    });
+  }
+
   function renderProductDetailPage() {
     const p = state.activeProduct;
     if (!p) return;
@@ -780,6 +882,9 @@ const MMApp = (() => {
     const liveShareUrl = window.location.href;
     const freeMin = Number(state.liveSettings.free_shipping_min || 5000);
     const dhakaFee = Number(state.liveSettings.dhaka_delivery_fee || 80);
+    const gallery = getProdGallery(p);
+    const videoUrl = getProdVideo(p);
+    const mainImgSrc = (gallery[0] && gallery[0].src) || getProdImg(p);
 
     const bcCat = document.getElementById('pdp-breadcrumb-cat');
     bcCat.textContent = p.category;
@@ -792,19 +897,52 @@ const MMApp = (() => {
     viewMore.onclick = (e) => { e.preventDefault(); navigateCategory({ title: p.category, category: p.category }); };
 
     document.getElementById('pdp-page-body').innerHTML = `
-      <!-- Left: Product Gallery -->
+      <!-- Left: Product Photo + Real Video Gallery -->
       <div class="lg:col-span-6 space-y-3">
         <div class="aspect-square rounded-2xl overflow-hidden bg-blush relative border border-[#efe7e9]">
-          <img id="pdp-page-main-img" src="${getProdImg(p)}" alt="${p.name}" class="w-full h-full object-cover" />
-          ${p.badge ? `<span class="absolute top-3 left-3 bg-rose text-white text-[12px] font-medium px-3 py-1 rounded">${p.badge}</span>` : ''}
+          <img id="pdp-page-main-img" src="${mainImgSrc}" alt="${p.name}" class="w-full h-full object-contain sm:object-cover bg-white" />
+          ${videoUrl ? `
+            <video id="pdp-page-main-video" controls playsinline preload="metadata" poster="${mainImgSrc}" data-src="${videoUrl}" src="${videoUrl}" class="hidden w-full h-full object-contain bg-black"></video>
+          ` : ''}
+          ${p.badge ? `<span class="absolute top-3 left-3 bg-rose text-white text-[12px] font-medium px-3 py-1 rounded pointer-events-none">${p.badge}</span>` : ''}
+          ${videoUrl ? `
+            <button id="pdp-watch-vid-btn" type="button" onclick="MMApp.switchPdpMedia('video', '${videoUrl}', ${gallery.length})" class="absolute bottom-3 right-3 bg-burgundy/90 hover:bg-burgundy text-peach text-[12px] font-semibold px-3.5 py-2 rounded-full shadow-lg inline-flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-play text-[10px]"></i> Watch Product Video
+            </button>
+          ` : ''}
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <button onclick="document.getElementById('pdp-page-main-img').src='${getProdImg(p)}'" class="aspect-[4/3] rounded-xl overflow-hidden border-2 border-burgundy/60 bg-blush">
-            <img src="${getProdImg(p)}" alt="Product view" class="w-full h-full object-cover" />
-          </button>
-          <button onclick="document.getElementById('pdp-page-main-img').src='${getProdRoomImg(p)}'" class="aspect-[4/3] rounded-xl overflow-hidden border border-[#e3d7da] hover:border-burgundy bg-blush">
-            <img src="${getProdRoomImg(p)}" alt="Room view" class="w-full h-full object-cover" />
-          </button>
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+          ${gallery.map((g, idx) => `
+            <button
+              type="button"
+              data-thumb-idx="${idx}"
+              onclick="MMApp.switchPdpMedia('image', '${g.src}', ${idx})"
+              class="pdp-media-thumb group flex flex-col rounded-xl overflow-hidden bg-white transition ${idx === 0 ? 'border-2 border-burgundy ring-1 ring-burgundy/40' : 'border border-[#e3d7da] hover:border-burgundy'}"
+            >
+              <div class="aspect-[4/3] w-full overflow-hidden bg-blush">
+                <img src="${g.src}" alt="${g.label}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
+              </div>
+              <span class="text-[10.5px] font-medium text-[#5c4b51] py-1 px-1.5 truncate w-full text-center bg-white">${g.label}</span>
+            </button>
+          `).join('')}
+          ${videoUrl ? `
+            <button
+              type="button"
+              data-thumb-idx="${gallery.length}"
+              onclick="MMApp.switchPdpMedia('video', '${videoUrl}', ${gallery.length})"
+              class="pdp-media-thumb group flex flex-col rounded-xl overflow-hidden border border-[#e3d7da] hover:border-burgundy bg-burgundy/5 transition"
+            >
+              <div class="aspect-[4/3] w-full overflow-hidden relative bg-black">
+                <img src="${mainImgSrc}" alt="Play video" class="w-full h-full object-cover opacity-70 group-hover:scale-105 transition duration-200" />
+                <span class="absolute inset-0 flex items-center justify-center">
+                  <span class="w-9 h-9 rounded-full bg-burgundy/95 text-peach flex items-center justify-center shadow-md">
+                    <i class="fa-solid fa-play text-[12px] ml-0.5"></i>
+                  </span>
+                </span>
+              </div>
+              <span class="text-[10.5px] font-semibold text-burgundy py-1 px-1.5 truncate w-full text-center bg-blush">▶ Demo Video</span>
+            </button>
+          ` : ''}
         </div>
       </div>
 
@@ -1955,6 +2093,7 @@ const MMApp = (() => {
 
       renderShopBy();
       renderProductCarousel();
+      renderFeaturedAndCollections();
       renderMegaMenus();
       renderCart();
       // Re-render active dedicated page view with fresh live Supabase data
@@ -1977,6 +2116,7 @@ const MMApp = (() => {
     selectPdpSize,
     changePdpQty,
     renderProductDetailPage,
+    switchPdpMedia,
     resetCategoryPageFilters,
     copyCurrentUrl,
     shareToMessenger,

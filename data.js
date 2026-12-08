@@ -23,20 +23,36 @@ window.MM_DATA = {
     GBP: { code: 'GBP', symbol: '£', rate: 1 / 152, label: 'United Kingdom (GBP £)', flag: '🇬🇧' }
   },
 
-  // Official 8 Product Categories — 100% Clean Text-Free Product Photography
+  // Official 8 Product Categories — 100% Real & Studio Product Photography
   productCategories: [
-    { name: 'Premium Carpet', slug: 'Premium Carpet', subtitle: 'Velvet + Felt dot-coated carpets', imageKey: 'cleanPremiumCrimson' },
-    { name: 'Floral Doormat', slug: 'Floral Doormat', subtitle: 'Botanical anti-slip mats from ৳330', imageKey: 'cleanFloralRoyal' },
+    { name: 'Premium Carpet', slug: 'Premium Carpet', subtitle: 'Velvet + Felt dot-coated carpets', imageKey: 'carpetMaroonRoom' },
+    { name: 'Floral Doormat', slug: 'Floral Doormat', subtitle: 'Botanical & embossed anti-slip mats from ৳330', imageKey: 'doormatCharcoalRose' },
     { name: 'Prayer Mat', slug: 'Prayer Mat', subtitle: '80×120cm premium velvet জায়নামাজ', imageKey: 'cleanPrayerEmerald' },
     { name: 'Kitchen Mat', slug: 'Kitchen Mat', subtitle: '2-piece Crystal Velvet kitchen sets', imageKey: 'cleanKitchen2pc' },
     { name: 'Dining Runner', slug: 'Dining Runner', subtitle: '6+1 waterproof placemat & runner sets', imageKey: 'cleanDiningRed' },
     { name: 'Welcome Mat', slug: 'Welcome Mat', subtitle: 'Non-slip entry door mats from ৳330', imageKey: 'cleanWelcomeTulip' },
-    { name: 'Lifestyle Carpet', slug: 'Lifestyle Carpet', subtitle: 'Royal living & bedside carpets', imageKey: 'cleanLifestyleBlue' },
+    { name: 'Lifestyle Carpet', slug: 'Lifestyle Carpet', subtitle: 'Royal living & bedside carpets', imageKey: 'carpetNavyRoom' },
     { name: 'Round Table Mat Set', slug: 'Round Table Mat Set', subtitle: '6 & 7-piece floral & woven sets', imageKey: 'cleanRoundFloral' }
   ],
 
-  // 20 Spotless, Text-Free Product Images (Zero Text / Zero Watermarks)
+  // Official Product Photography (Real Studio + Clean Catalog)
   images: {
+    carpetNavyRoom: 'assets/products/carpet-navy-room.jpg',
+    carpetNavyFlat: 'assets/products/carpet-navy-flat.jpg',
+    carpetNavyBacking: 'assets/products/carpet-navy-backing.jpg',
+    carpetCobaltRoom: 'assets/products/carpet-cobalt-room.jpg',
+    carpetCobaltSize: 'assets/products/carpet-cobalt-size.jpg',
+    carpetCobaltBacking: 'assets/products/carpet-cobalt-backing.jpg',
+    carpetBlackRoom: 'assets/products/carpet-black-room.jpg',
+    carpetBlackSize: 'assets/products/carpet-black-size.jpg',
+    carpetBlackBacking: 'assets/products/carpet-black-backing.jpg',
+    carpetTurquoiseRoom: 'assets/products/carpet-turquoise-room.jpg',
+    carpetTurquoiseSize: 'assets/products/carpet-turquoise-size.jpg',
+    carpetTurquoiseBacking: 'assets/products/carpet-turquoise-backing.jpg',
+    carpetMaroonRoom: 'assets/products/carpet-maroon-room.jpg',
+    carpetMaroonSize: 'assets/products/carpet-maroon-size.jpg',
+    carpetMaroonBacking: 'assets/products/carpet-maroon-backing.jpg',
+    doormatCharcoalRose: 'assets/products/doormat-charcoal-rose.jpg',
     cleanPremiumCrimson: 'assets/products/clean-premium-carpet-crimson.jpg',
     cleanPremiumGold: 'assets/products/clean-premium-carpet-royal-gold.jpg',
     cleanPremiumBeige: 'assets/products/clean-premium-carpet-beige-foldable.jpg',
@@ -59,49 +75,143 @@ window.MM_DATA = {
     cleanRoundWoven: 'assets/products/clean-round-table-mat-woven.jpg'
   },
 
-  heroSlides: [
+  // Rich Multi-Photo Galleries & Real HD Product Demo Videos
+  productMedia: {
+    'mm-01': {
+      videoUrl: 'assets/videos/carpet-maroon-demo.mp4',
+      gallery: [
+        { label: 'Living Room View', src: 'assets/products/carpet-maroon-room.jpg' },
+        { label: 'Size Chart (80×140cm)', src: 'assets/products/carpet-maroon-size.jpg' },
+        { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-maroon-backing.jpg' }
+      ]
+    },
+    'mm-21': {
+      videoUrl: 'assets/videos/carpet-navy-demo.mp4',
+      gallery: [
+        { label: 'Living Room View', src: 'assets/products/carpet-navy-room.jpg' },
+        { label: 'Full Top View', src: 'assets/products/carpet-navy-flat.jpg' },
+        { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-navy-backing.jpg' }
+      ]
+    },
+    'mm-14': {
+      videoUrl: 'assets/videos/carpet-cobalt-demo.mp4',
+      gallery: [
+        { label: 'Living Room View', src: 'assets/products/carpet-cobalt-room.jpg' },
+        { label: 'Size Chart (80×140cm)', src: 'assets/products/carpet-cobalt-size.jpg' },
+        { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-cobalt-backing.jpg' }
+      ]
+    },
+    'mm-22': {
+      videoUrl: 'assets/videos/carpet-black-demo.mp4',
+      gallery: [
+        { label: 'Living Room View', src: 'assets/products/carpet-black-room.jpg' },
+        { label: 'Size Chart (80×140cm)', src: 'assets/products/carpet-black-size.jpg' },
+        { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-black-backing.jpg' }
+      ]
+    },
+    'mm-23': {
+      videoUrl: 'assets/videos/carpet-turquoise-demo.mp4',
+      gallery: [
+        { label: 'Living Room View', src: 'assets/products/carpet-turquoise-room.jpg' },
+        { label: 'Size Chart (80×140cm)', src: 'assets/products/carpet-turquoise-size.jpg' },
+        { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-turquoise-backing.jpg' }
+      ]
+    },
+    'mm-24': {
+      gallery: [
+        { label: 'Studio Top View', src: 'assets/products/doormat-charcoal-rose.jpg' },
+        { label: 'Entryway Styling', src: 'assets/products/clean-floral-doormat-royal.jpg' }
+      ]
+    }
+  },
+
+  // Homepage Real Product Video Showcase (All 5 Real Hand-Touch Carpet Videos)
+  videoShowcase: [
     {
-      id: 'lifestyle-blue',
-      eyebrow: 'Mat Mohol BD · Your Home, Our Care',
-      title: 'Premium Carpets & Mats',
-      subtitle: 'RH Home Center, Farmgate, Green Road, Dhaka · WhatsApp: 01406-188995',
-      cta: 'SHOP PREMIUM CARPETS',
-      filter: { category: 'Premium Carpet' },
-      imageKey: 'cleanLifestyleBlue'
+      productId: 'mm-21',
+      title: 'Royal Navy Lattice Medallion',
+      subtitle: 'Velvet Pile & Anti-Slip Dot Backing · 80×140cm',
+      videoUrl: 'assets/videos/carpet-navy-demo.mp4',
+      posterUrl: 'assets/products/carpet-navy-room.jpg',
+      category: 'Lifestyle Carpet'
     },
     {
-      id: 'crimson-persian',
-      eyebrow: 'Velvet + Felt · Anti-Slip Dot Coating',
-      title: 'Step Into Comfort',
-      subtitle: 'Doormats from ৳330 · Carpets from ৳550 · Velvet Prayer Mats & 2-Pc Kitchen Sets',
-      cta: 'EXPLORE ALL CATEGORIES',
-      filter: { title: 'All Carpets & Mats' },
-      imageKey: 'cleanPremiumCrimson'
+      productId: 'mm-01',
+      title: 'Deep Maroon Lattice Medallion',
+      subtitle: 'Soft Plush Velvet + Overlock Border · 80×140cm',
+      videoUrl: 'assets/videos/carpet-maroon-demo.mp4',
+      posterUrl: 'assets/products/carpet-maroon-room.jpg',
+      category: 'Premium Carpet'
     },
     {
-      id: 'round-table-sets',
-      eyebrow: '7-Piece Dining Table Styling',
-      title: 'Round Table Mat Sets',
-      subtitle: '6 Round Floral & Woven Placemats + Center Runner · Nationwide Delivery',
-      cta: 'SHOP TABLE MAT SETS',
-      filter: { category: 'Round Table Mat Set' },
-      imageKey: 'cleanRoundFloral'
+      productId: 'mm-14',
+      title: 'Cobalt Blue & Golden Persian',
+      subtitle: 'Royal Drawing Room Velvet Carpet · 80×140cm',
+      videoUrl: 'assets/videos/carpet-cobalt-demo.mp4',
+      posterUrl: 'assets/products/carpet-cobalt-room.jpg',
+      category: 'Lifestyle Carpet'
+    },
+    {
+      productId: 'mm-22',
+      title: 'Midnight Black Lattice Medallion',
+      subtitle: 'Luxury Dark Velvet + Non-Slip Grip · 80×140cm',
+      videoUrl: 'assets/videos/carpet-black-demo.mp4',
+      posterUrl: 'assets/products/carpet-black-room.jpg',
+      category: 'Premium Carpet'
+    },
+    {
+      productId: 'mm-23',
+      title: 'Sky Turquoise Baroque Medallion',
+      subtitle: 'Bright Sky Velvet + Gold Scrollwork · 80×140cm',
+      videoUrl: 'assets/videos/carpet-turquoise-demo.mp4',
+      posterUrl: 'assets/products/carpet-turquoise-room.jpg',
+      category: 'Lifestyle Carpet'
     }
   ],
 
-  // All 8 Product Categories featured first in Quick Category Strip (100% clean text-free thumbnails)
+  heroSlides: [
+    {
+      id: 'navy-lattice',
+      eyebrow: 'Mat Mohol BD · Your Home, Our Care',
+      title: 'Royal Lattice Carpets',
+      subtitle: 'Real Velvet + Anti-Slip Dot Backing (80×140cm & Larger) · WhatsApp: 01406-188995',
+      cta: 'SHOP LIFESTYLE CARPETS',
+      filter: { category: 'Lifestyle Carpet' },
+      imageKey: 'carpetNavyRoom'
+    },
+    {
+      id: 'maroon-persian',
+      eyebrow: 'Velvet + Felt · Watch Real Product Videos',
+      title: 'Step Into Comfort',
+      subtitle: 'Doormats from ৳330 · Premium Carpets from ৳550 · Velvet Prayer Mats & Kitchen Sets',
+      cta: 'SHOP PREMIUM CARPETS',
+      filter: { category: 'Premium Carpet' },
+      imageKey: 'carpetMaroonRoom'
+    },
+    {
+      id: 'turquoise-baroque',
+      eyebrow: 'New Arrival · Sky Turquoise & Cobalt Editions',
+      title: 'Luxury Living Room Rugs',
+      subtitle: 'RH Home Center, Farmgate, Green Road, Dhaka · Fast 64-District Delivery',
+      cta: 'EXPLORE ALL CATEGORIES',
+      filter: { title: 'All Carpets & Mats' },
+      imageKey: 'carpetTurquoiseRoom'
+    }
+  ],
+
+  // All 8 Product Categories featured first in Quick Category Strip
   quickCategories: [
-    { label: 'Premium Carpet', filter: { category: 'Premium Carpet' }, imageKey: 'cleanPremiumCrimson' },
-    { label: 'Floral Doormat', filter: { category: 'Floral Doormat' }, imageKey: 'cleanFloralRoyal' },
+    { label: 'Premium Carpet', filter: { category: 'Premium Carpet' }, imageKey: 'carpetMaroonRoom' },
+    { label: 'Floral Doormat', filter: { category: 'Floral Doormat' }, imageKey: 'doormatCharcoalRose' },
     { label: 'Prayer Mat', filter: { category: 'Prayer Mat' }, imageKey: 'cleanPrayerEmerald' },
     { label: 'Kitchen Mat', filter: { category: 'Kitchen Mat' }, imageKey: 'cleanKitchen2pc' },
     { label: 'Dining Runner', filter: { category: 'Dining Runner' }, imageKey: 'cleanDiningRed' },
     { label: 'Welcome Mat', filter: { category: 'Welcome Mat' }, imageKey: 'cleanWelcomeTulip' },
-    { label: 'Lifestyle Carpet', filter: { category: 'Lifestyle Carpet' }, imageKey: 'cleanLifestyleBlue' },
+    { label: 'Lifestyle Carpet', filter: { category: 'Lifestyle Carpet' }, imageKey: 'carpetNavyRoom' },
     { label: 'Round Table Mat Set', filter: { category: 'Round Table Mat Set' }, imageKey: 'cleanRoundFloral' },
-    { label: 'New in', filter: { tab: 'new' }, imageKey: 'cleanPrayerIvory' },
-    { label: 'Best sellers', filter: { tab: 'bestsellers' }, imageKey: 'cleanPremiumGold' },
-    { label: 'Washable', filter: { washable: true }, imageKey: 'cleanFloralRose' },
+    { label: 'New in', filter: { tab: 'new' }, imageKey: 'carpetTurquoiseRoom' },
+    { label: 'Best sellers', filter: { tab: 'bestsellers' }, imageKey: 'carpetCobaltRoom' },
+    { label: 'Washable', filter: { washable: true }, imageKey: 'carpetBlackRoom' },
     { label: 'Sale', filter: { sale: true }, imageKey: 'cleanPremiumBeige' }
   ],
 
@@ -109,10 +219,10 @@ window.MM_DATA = {
     // 1. PREMIUM CARPET
     {
       id: 'mm-01',
-      name: 'Crimson & Navy Royal Persian — Premium Carpet (Velvet + Felt)',
-      shortName: 'Crimson Royal Premium Carpet',
+      name: 'Deep Maroon Lattice Medallion — Premium Carpet (80×140cm · Velvet + Anti-Slip)',
+      shortName: 'Deep Maroon Lattice Carpet',
       badge: 'No. 1 Best Seller',
-      tabs: ['new', 'bestsellers'],
+      tabs: ['new', 'bestsellers', 'washable'],
       category: 'Premium Carpet',
       style: 'Traditional',
       color: 'Red',
@@ -126,15 +236,47 @@ window.MM_DATA = {
       discountLabel: '19% off',
       thickness: '10mm Velvet + Felt',
       weight: '1,950 gsm',
-      material: 'Velvet + Felt Fabric with Anti-Slip Dot Coating',
+      material: 'Velvet + Felt Fabric with Heavy Anti-Slip Dot Backing & Overlock Edge',
       origin: 'Mat Mohol BD · Imported Collection',
-      imageUrl: 'assets/products/clean-premium-carpet-crimson.jpg',
-      roomImageUrl: 'assets/products/lifestyle-carpet-blue.jpg',
+      imageUrl: 'assets/products/carpet-maroon-room.jpg',
+      roomImageUrl: 'assets/products/carpet-maroon-backing.jpg',
+      videoUrl: 'assets/videos/carpet-maroon-demo.mp4',
       sizes: [
-        { label: '80 × 140cm', price: 1250 },
+        { label: '80 × 140cm (2.62 × 4.59 ft)', price: 1250 },
         { label: '120 × 170cm', price: 2150 },
         { label: '160 × 230cm', price: 3250 },
         { label: '200 × 290cm', price: 3850 }
+      ]
+    },
+    {
+      id: 'mm-22',
+      name: 'Midnight Black Lattice Medallion — Premium Carpet (80×140cm · Velvet + Anti-Slip)',
+      shortName: 'Midnight Black Lattice Carpet',
+      badge: 'New Arrival',
+      tabs: ['new', 'bestsellers', 'washable'],
+      category: 'Premium Carpet',
+      style: 'Traditional',
+      color: 'Multi',
+      room: 'Living Room',
+      washable: true,
+      rating: 5.0,
+      reviews: 138,
+      minPrice: 1290,
+      maxPrice: 3950,
+      compareAt: 1600,
+      discountLabel: '19% off',
+      thickness: '10mm Velvet + Felt',
+      weight: '2,000 gsm',
+      material: 'Midnight Black Velvet Lattice Pile with Anti-Slip Dot Backing & Stitched Edge',
+      origin: 'Mat Mohol BD · Imported Collection',
+      imageUrl: 'assets/products/carpet-black-room.jpg',
+      roomImageUrl: 'assets/products/carpet-black-backing.jpg',
+      videoUrl: 'assets/videos/carpet-black-demo.mp4',
+      sizes: [
+        { label: '80 × 140cm (2.62 × 4.59 ft)', price: 1290 },
+        { label: '120 × 170cm', price: 2190 },
+        { label: '160 × 230cm', price: 3350 },
+        { label: '200 × 290cm', price: 3950 }
       ]
     },
     {
@@ -226,6 +368,35 @@ window.MM_DATA = {
     },
 
     // 2. FLORAL DOORMAT
+    {
+      id: 'mm-24',
+      name: 'Charcoal Embossed Rose & Leaf — Heavy-Duty Floral Doormat (40×60cm)',
+      shortName: 'Charcoal Embossed Rose Doormat',
+      badge: 'New Arrival',
+      tabs: ['new', 'bestsellers', 'doormats', 'washable'],
+      category: 'Floral Doormat',
+      style: 'Scandi',
+      color: 'Multi',
+      room: 'Hallway',
+      washable: true,
+      rating: 4.9,
+      reviews: 124,
+      minPrice: 350,
+      maxPrice: 980,
+      compareAt: 450,
+      discountLabel: '22% off',
+      thickness: '9mm 3D Embossed',
+      weight: '1,550 gsm',
+      material: '3D Embossed Charcoal Rose & Leaf Dirt-Trapping Pile with Heavy Non-Slip Base',
+      origin: 'Mat Mohol BD · Entryway Edit',
+      imageUrl: 'assets/products/doormat-charcoal-rose.jpg',
+      roomImageUrl: 'assets/products/clean-floral-doormat-royal.jpg',
+      sizes: [
+        { label: '40 × 60cm (Single)', price: 350 },
+        { label: '50 × 80cm (Wide Entry)', price: 540 },
+        { label: '40 × 60cm (Pack of 3)', price: 980 }
+      ]
+    },
     {
       id: 'mm-05',
       name: 'Royal Burgundy & Navy Botanical — Floral Doormat',
@@ -577,11 +748,42 @@ window.MM_DATA = {
 
     // 7. LIFESTYLE CARPET
     {
-      id: 'mm-14',
-      name: 'Royal Blue Drawing Room — Lifestyle Carpet',
-      shortName: 'Royal Blue Lifestyle Carpet',
+      id: 'mm-21',
+      name: 'Royal Navy Lattice Medallion — Lifestyle Carpet (80×140cm · Velvet + Anti-Slip)',
+      shortName: 'Royal Navy Lattice Carpet',
       badge: 'No. 1 Best Seller',
-      tabs: ['bestsellers', 'new'],
+      tabs: ['bestsellers', 'new', 'washable'],
+      category: 'Lifestyle Carpet',
+      style: 'Traditional',
+      color: 'Blue',
+      room: 'Living Room',
+      washable: true,
+      rating: 5.0,
+      reviews: 214,
+      minPrice: 1290,
+      maxPrice: 4450,
+      compareAt: 1650,
+      discountLabel: '22% off',
+      thickness: '10mm Plush Velvet',
+      weight: '2,100 gsm',
+      material: 'Royal Navy Velvet Lattice Medallion · Anti-Slip Dot Backing · Reinforced Border',
+      origin: 'Mat Mohol BD · Signature Living',
+      imageUrl: 'assets/products/carpet-navy-room.jpg',
+      roomImageUrl: 'assets/products/carpet-navy-flat.jpg',
+      videoUrl: 'assets/videos/carpet-navy-demo.mp4',
+      sizes: [
+        { label: '80 × 140cm (2.62 × 4.59 ft)', price: 1290 },
+        { label: '120 × 170cm', price: 2250 },
+        { label: '160 × 230cm', price: 3350 },
+        { label: '200 × 290cm', price: 4450 }
+      ]
+    },
+    {
+      id: 'mm-14',
+      name: 'Cobalt Blue & Golden Persian Medallion — Lifestyle Carpet (80×140cm)',
+      shortName: 'Cobalt Blue Persian Carpet',
+      badge: 'Best Seller',
+      tabs: ['bestsellers', 'new', 'washable'],
       category: 'Lifestyle Carpet',
       style: 'Traditional',
       color: 'Blue',
@@ -589,21 +791,53 @@ window.MM_DATA = {
       washable: true,
       rating: 5.0,
       reviews: 229,
-      minPrice: 1650,
-      maxPrice: 4850,
-      compareAt: 2100,
-      discountLabel: '21% off',
+      minPrice: 1290,
+      maxPrice: 4650,
+      compareAt: 1650,
+      discountLabel: '22% off',
       thickness: '11mm Plush Velvet',
       weight: '2,200 gsm',
-      material: 'Royal Velvet Medallion Pile · Anti-Slip Dot Backing · Drawing Room',
+      material: 'Cobalt Blue & Gold Persian Medallion Velvet · Anti-Slip Dot Backing · Drawing Room',
       origin: 'Mat Mohol BD · Signature Living',
-      imageUrl: 'assets/products/lifestyle-carpet-blue.jpg',
-      roomImageUrl: 'assets/products/clean-premium-carpet-crimson.jpg',
+      imageUrl: 'assets/products/carpet-cobalt-room.jpg',
+      roomImageUrl: 'assets/products/carpet-cobalt-backing.jpg',
+      videoUrl: 'assets/videos/carpet-cobalt-demo.mp4',
       sizes: [
-        { label: '120 × 170cm', price: 1650 },
-        { label: '160 × 230cm', price: 2950 },
-        { label: '200 × 290cm', price: 3950 },
-        { label: '240 × 330cm', price: 4850 }
+        { label: '80 × 140cm (2.62 × 4.59 ft)', price: 1290 },
+        { label: '120 × 170cm', price: 2290 },
+        { label: '160 × 230cm', price: 3450 },
+        { label: '200 × 290cm', price: 4650 }
+      ]
+    },
+    {
+      id: 'mm-23',
+      name: 'Sky Turquoise Baroque Medallion — Lifestyle Carpet (80×140cm · Velvet + Anti-Slip)',
+      shortName: 'Sky Turquoise Baroque Carpet',
+      badge: 'New Arrival',
+      tabs: ['new', 'bestsellers', 'washable'],
+      category: 'Lifestyle Carpet',
+      style: 'Vintage',
+      color: 'Blue',
+      room: 'Living Room',
+      washable: true,
+      rating: 4.9,
+      reviews: 152,
+      minPrice: 1290,
+      maxPrice: 4450,
+      compareAt: 1600,
+      discountLabel: '19% off',
+      thickness: '10mm Plush Velvet',
+      weight: '2,050 gsm',
+      material: 'Sky Turquoise & Gold Baroque Velvet Pile · Anti-Slip Dot Coating · Washable',
+      origin: 'Mat Mohol BD · Signature Living',
+      imageUrl: 'assets/products/carpet-turquoise-room.jpg',
+      roomImageUrl: 'assets/products/carpet-turquoise-backing.jpg',
+      videoUrl: 'assets/videos/carpet-turquoise-demo.mp4',
+      sizes: [
+        { label: '80 × 140cm (2.62 × 4.59 ft)', price: 1290 },
+        { label: '120 × 170cm', price: 2250 },
+        { label: '160 × 230cm', price: 3350 },
+        { label: '200 × 290cm', price: 4450 }
       ]
     },
     {
@@ -696,53 +930,53 @@ window.MM_DATA = {
   ],
 
   editorialLooks: [
-    { productId: 'mm-14', roomImageKey: 'cleanLifestyleBlue', tagline: 'Lifestyle Carpet' },
-    { productId: 'mm-01', roomImageKey: 'cleanPremiumCrimson', tagline: 'Premium Carpet' },
-    { productId: 'mm-07', roomImageKey: 'cleanPrayerEmerald', tagline: 'Prayer Mat' },
-    { productId: 'mm-09', roomImageKey: 'cleanKitchen2pc', tagline: 'Kitchen Mat' },
-    { productId: 'mm-10', roomImageKey: 'cleanDiningRed', tagline: 'Dining Runner' },
-    { productId: 'mm-16', roomImageKey: 'cleanRoundFloral', tagline: 'Round Table Mat Set' }
+    { productId: 'mm-21', roomImageKey: 'carpetNavyRoom', tagline: 'Lifestyle Carpet · Video' },
+    { productId: 'mm-01', roomImageKey: 'carpetMaroonRoom', tagline: 'Premium Carpet · Video' },
+    { productId: 'mm-14', roomImageKey: 'carpetCobaltRoom', tagline: 'Cobalt Persian · Video' },
+    { productId: 'mm-22', roomImageKey: 'carpetBlackRoom', tagline: 'Midnight Black · Video' },
+    { productId: 'mm-23', roomImageKey: 'carpetTurquoiseRoom', tagline: 'Sky Turquoise · Video' },
+    { productId: 'mm-07', roomImageKey: 'cleanPrayerEmerald', tagline: 'Prayer Mat' }
   ],
 
   featuredLooks: [
-    { productId: 'mm-01', title: 'Crimson Royal — Premium Carpet', roomImageKey: 'cleanPremiumCrimson' },
-    { productId: 'mm-07', title: 'Emerald Velvet — Prayer Mat', roomImageKey: 'cleanPrayerEmerald' },
-    { productId: 'mm-09', title: '2-Piece Crystal Velvet — Kitchen Mat', roomImageKey: 'cleanKitchen2pc' },
-    { productId: 'mm-10', title: '6+1 Geometric — Dining Runner', roomImageKey: 'cleanDiningRed' },
-    { productId: 'mm-05', title: 'Royal Botanical — Floral Doormat', roomImageKey: 'cleanFloralRoyal' }
+    { productId: 'mm-21', title: 'Royal Navy Lattice — Lifestyle Carpet', roomImageKey: 'carpetNavyRoom' },
+    { productId: 'mm-01', title: 'Deep Maroon Lattice — Premium Carpet', roomImageKey: 'carpetMaroonRoom' },
+    { productId: 'mm-22', title: 'Midnight Black Lattice — Premium Carpet', roomImageKey: 'carpetBlackRoom' },
+    { productId: 'mm-23', title: 'Sky Turquoise Baroque — Lifestyle Carpet', roomImageKey: 'carpetTurquoiseRoom' },
+    { productId: 'mm-24', title: 'Charcoal Embossed Rose — Floral Doormat', roomImageKey: 'doormatCharcoalRose' }
   ],
 
   cushionCollections: [
     { title: 'Prayer Mat', subtitle: '80×120cm velvet জায়নামাজ', imageKey: 'cleanPrayerIvory', filter: { category: 'Prayer Mat' } },
-    { title: 'Floral Doormat', subtitle: 'Botanical anti-slip mats · ৳330', imageKey: 'cleanFloralRoyal', filter: { category: 'Floral Doormat' } },
+    { title: 'Floral Doormat', subtitle: 'Embossed & floral anti-slip · ৳330', imageKey: 'doormatCharcoalRose', filter: { category: 'Floral Doormat' } },
     { title: 'Dining Runner', subtitle: '6+1 waterproof placemat sets', imageKey: 'cleanDiningStriped', filter: { category: 'Dining Runner' } },
     { title: 'Round Table Mat Set', subtitle: '6 & 7-piece floral & woven sets', imageKey: 'cleanRoundWoven', filter: { category: 'Round Table Mat Set' } }
   ],
 
   collaborations: [
-    { title: 'Premium Carpet', subtitle: 'Velvet + Felt · Dot-Coated', imageKey: 'cleanPremiumGold', filter: { category: 'Premium Carpet' } },
-    { title: 'Lifestyle Carpet', subtitle: 'Drawing room & bedside luxury', imageKey: 'cleanLifestyleBlue', filter: { category: 'Lifestyle Carpet' } },
+    { title: 'Premium Carpet', subtitle: 'Velvet + Felt · Dot-Coated', imageKey: 'carpetMaroonRoom', filter: { category: 'Premium Carpet' } },
+    { title: 'Lifestyle Carpet', subtitle: 'Royal Navy, Cobalt & Turquoise', imageKey: 'carpetCobaltRoom', filter: { category: 'Lifestyle Carpet' } },
     { title: 'Kitchen Mat', subtitle: '2-piece Crystal Velvet sets', imageKey: 'cleanKitchenModern', filter: { category: 'Kitchen Mat' } },
     { title: 'Welcome Mat', subtitle: 'Tulip & ribbed entry mats · ৳330', imageKey: 'cleanWelcomeTulip', filter: { category: 'Welcome Mat' } }
   ],
 
   communityGallery: [
-    { productId: 'mm-14', handle: '@matmohol.dhaka · Farmgate', roomImageKey: 'cleanLifestyleBlue' },
-    { productId: 'mm-16', handle: '@dining.decor · Green Road', roomImageKey: 'cleanRoundFloral' },
-    { productId: 'mm-15', handle: '@cozy.home · Dhanmondi', roomImageKey: 'cleanBedsideRunner' },
-    { productId: 'mm-17', handle: '@table.craft · Mirpur', roomImageKey: 'cleanRoundWoven' },
-    { productId: 'mm-04', handle: '@royal.living · Uttara', roomImageKey: 'cleanPremiumEmerald' }
+    { productId: 'mm-21', handle: '@matmohol.dhaka · Farmgate', roomImageKey: 'carpetNavyRoom' },
+    { productId: 'mm-01', handle: '@royal.living · Dhanmondi', roomImageKey: 'carpetMaroonRoom' },
+    { productId: 'mm-23', handle: '@cozy.home · Uttara', roomImageKey: 'carpetTurquoiseRoom' },
+    { productId: 'mm-22', handle: '@modern.flat · Banani', roomImageKey: 'carpetBlackRoom' },
+    { productId: 'mm-14', handle: '@dhaka.decor · Mirpur', roomImageKey: 'carpetCobaltRoom' }
   ],
 
   shopBy: {
     category: [
-      { label: 'Premium Carpet', imageKey: 'cleanPremiumCrimson', filter: { category: 'Premium Carpet' } },
-      { label: 'Floral Doormat', imageKey: 'cleanFloralRoyal', filter: { category: 'Floral Doormat' } },
+      { label: 'Premium Carpet', imageKey: 'carpetMaroonRoom', filter: { category: 'Premium Carpet' } },
+      { label: 'Floral Doormat', imageKey: 'doormatCharcoalRose', filter: { category: 'Floral Doormat' } },
       { label: 'Prayer Mat', imageKey: 'cleanPrayerEmerald', filter: { category: 'Prayer Mat' } },
       { label: 'Kitchen Mat', imageKey: 'cleanKitchen2pc', filter: { category: 'Kitchen Mat' } },
       { label: 'Dining Runner', imageKey: 'cleanDiningRed', filter: { category: 'Dining Runner' } },
       { label: 'Welcome Mat', imageKey: 'cleanWelcomeTulip', filter: { category: 'Welcome Mat' } },
-      { label: 'Lifestyle Carpet', imageKey: 'cleanLifestyleBlue', filter: { category: 'Lifestyle Carpet' } },
+      { label: 'Lifestyle Carpet', imageKey: 'carpetNavyRoom', filter: { category: 'Lifestyle Carpet' } },
       { label: 'Round Table Mat Set', imageKey: 'cleanRoundFloral', filter: { category: 'Round Table Mat Set' } }
     ],
     colour: [
