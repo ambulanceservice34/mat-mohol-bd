@@ -205,17 +205,43 @@ async function ensureSeeded() {
   }
   // Idempotent migration to the 8 official handwritten categories & real media pack
   try {
-    await sb('mm_products', { method: 'POST', body: NEW_MEDIA_PRODUCTS, prefer: 'resolution=ignore-duplicates' });
-    const allCats = await sb('mm_categories?select=name,sort_order');
-    const catNames = (allCats || []).map((c) => c.name);
-    const oldCatNames = ['Premium Carpet', 'Floral Doormat', 'Dining Runner', 'Welcome Mat', 'Lifestyle Carpet', 'Round Table Mat Set'];
-    const needsCatMigration = !catNames.includes('Door Mat') || !catNames.includes('Bed Sheet Runner') || oldCatNames.some((n) => catNames.includes(n));
-    if (needsCatMigration) {
-      await sb('mm_categories?name=in.(%22Premium%20Carpet%22,%22Floral%20Doormat%22,%22Dining%20Runner%22,%22Welcome%20Mat%22,%22Lifestyle%20Carpet%22,%22Round%20Table%20Mat%20Set%22)', { method: 'DELETE' });
-      await sb('mm_categories', { method: 'POST', body: SEED_CATEGORIES, prefer: 'resolution=ignore-duplicates' });
-      await sb('mm_categories?name=eq.Kitchen%20Mat', { method: 'PATCH', body: { sort_order: 7 } });
-      await sb('mm_categories?name=eq.Prayer%20Mat', { method: 'PATCH', body: { sort_order: 8 } });
+    const existingProds = await sb('mm_products?select=id,category');
+    const existingProdIds = new Set((existingProds || []).map((p) => p.id));
+    const missingProds = NEW_MEDIA_PRODUCTS.filter((p) => !existingProdIds.has(p.id));
+    if (missingProds.length) {
+      await sb('mm_products', { method: 'POST', body: missingProds });
+    }
 
+    const allCats = await sb('mm_categories?select=name,sort_order');
+    const existingCatNames = new Set((allCats || []).map((c) => c.name));
+    const oldCatNames = ['Premium Carpet', 'Floral Doormat', 'Dining Runner', 'Welcome Mat', 'Lifestyle Carpet', 'Round Table Mat Set'];
+
+    // Delete any superseded old category rows individually (safe in PostgREST)
+    for (const oldName of oldCatNames) {
+      if (existingCatNames.has(oldName)) {
+        await sb(`mm_categories?name=eq.${encodeURIComponent(oldName)}`, { method: 'DELETE' });
+        existingCatNames.delete(oldName);
+      }
+    }
+
+    // Insert only missing official categories so unique constraints never collide
+    const missingCats = SEED_CATEGORIES.filter((c) => !existingCatNames.has(c.name));
+    if (missingCats.length) {
+      await sb('mm_categories', { method: 'POST', body: missingCats });
+    }
+
+    // Ensure exact sort_order 1..8 across all 8 official categories
+    for (const c of SEED_CATEGORIES) {
+      await sb(`mm_categories?name=eq.${encodeURIComponent(c.name)}`, {
+        method: 'PATCH',
+        body: { sort_order: c.sort_order, subtitle: c.subtitle, image_url: c.image_url }
+      });
+    }
+
+    // Remap products whenever any product still points to an old category name
+    const oldCatSet = new Set(oldCatNames);
+    const hasOldProdCat = (existingProds || []).some((p) => oldCatSet.has(p.category));
+    if (hasOldProdCat) {
       const prodCatGroups = {
         'Door Mat': ['mm-12', 'mm-13', 'mm-24'],
         'Flower Mat': ['mm-05', 'mm-06', 'mm-11'],
@@ -229,7 +255,6 @@ async function ensureSeeded() {
       for (const [newCat, ids] of Object.entries(prodCatGroups)) {
         await sb(`mm_products?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { category: newCat } });
       }
-      // Fallback remap for any custom admin products still using old category names
       const fallbackMap = {
         'Premium Carpet': 'Premium Carpets & Mats',
         'Floral Doormat': 'Flower Mat',
@@ -242,7 +267,9 @@ async function ensureSeeded() {
         await sb(`mm_products?category=eq.${encodeURIComponent(oldC)}`, { method: 'PATCH', body: { category: newC } });
       }
     }
-  } catch {}
+  } catch (err) {
+    console.error('Category migration note:', err && err.message);
+  }
   seededOnce = true;
 }
 
