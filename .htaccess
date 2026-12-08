@@ -1,0 +1,43 @@
+# Mat Mohol BD — Hostinger LiteSpeed / Apache Production Routing & Security
+Options -Indexes
+RewriteEngine On
+
+# Preserve Authorization: Bearer header for PHP REST API on shared hosting
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
+
+# Force HTTPS on live domain
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP_HOST} !^localhost [NC]
+RewriteCond %{HTTP_HOST} !^127\.0\.0\.1 [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Block direct public access to secret/internal files
+<FilesMatch "(^\.env|\.env\.php$|\.sql$|\.py$|\.db$|\.db-wal$|\.db-shm$|vercel\.json$)">
+  Require all denied
+</FilesMatch>
+
+# Route all /api/* requests to PHP REST API backend
+RewriteRule ^api/(.*)$ api/index.php [L,QSA]
+
+# WordPress-style Admin Panel routes
+RewriteRule ^admin/?$ admin.html [L]
+RewriteRule ^wp-admin/?$ admin.html [L]
+
+# Clean SPA routes for Categories, Products, and Shop
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(category|product|shop)(/.*)?$ index.html [L,QSA]
+
+# Proper MIME types for SVG logos & MP4 videos
+AddType image/svg+xml .svg .svgz
+AddType video/mp4 .mp4
+
+# Browser caching for static images, SVGs, and videos (no-cache for HTML/API)
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 7 days"
+  ExpiresByType image/png "access plus 7 days"
+  ExpiresByType image/svg+xml "access plus 7 days"
+  ExpiresByType video/mp4 "access plus 7 days"
+</IfModule>
