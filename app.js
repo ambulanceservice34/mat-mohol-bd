@@ -455,10 +455,10 @@ const MMApp = (() => {
     const catLinksEl = document.getElementById('mega-category-links');
     const catProdsEl = document.getElementById('mega-category-products');
     if (catLinksEl) {
-      catLinksEl.innerHTML = DATA.productCategories.map((c, idx) => `
+      catLinksEl.innerHTML = DATA.productCategories.map((c) => `
         <li>
           <button onclick='MMApp.openCatalog(${JSON.stringify({ title: c.name, category: c.slug })})' class="w-full flex items-center justify-between text-left hover:text-burgundy group py-0.5">
-            <span class="group-hover:underline font-medium">${idx + 1}. ${c.name}</span>
+            <span class="group-hover:underline font-medium">${c.name}</span>
             <span class="text-[11px] text-rose">${DATA.products.filter((p) => p.category === c.slug).length} items</span>
           </button>
         </li>
@@ -2067,8 +2067,8 @@ const MMApp = (() => {
         }));
         const catFilter = document.getElementById('filter-category');
         if (catFilter) {
-          catFilter.innerHTML = `<option value="">All Categories (${live.categories.length})</option>` +
-            live.categories.map((c, idx) => `<option value="${c.name}">${idx + 1}. ${c.name}</option>`).join('');
+          catFilter.innerHTML = `<option value="">All Categories</option>` +
+            live.categories.map((c) => `<option value="${c.name}">${c.name}</option>`).join('');
         }
       }
       if (live.paymentGateways) {

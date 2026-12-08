@@ -339,11 +339,19 @@
                 <input id="cat-sub-input" type="text" placeholder="Short description..." class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
               </div>
               <div>
-                <label class="block text-[12px] font-medium mb-1">Cover Image Path / URL</label>
-                <div class="flex gap-2">
-                  <input id="cat-img-input" type="text" value="assets/products/clean-premium-carpet-crimson.jpg" class="flex-1 h-10 px-3 rounded-lg border border-[#ddd3d6] text-[12.5px]" />
-                  <button type="button" onclick="AdminApp.openMediaPicker('cat-img-input')" class="px-3 h-10 rounded-lg bg-blush text-burgundy text-[12px] font-medium">Pick</button>
+                <label class="block text-[12px] font-medium mb-1.5">Cover Image (Upload from PC or URL)</label>
+                <div class="flex items-center gap-2.5 mb-2">
+                  <img id="cat-img-preview" src="assets/products/carpet-navy-room.jpg" alt="Category preview" class="w-12 h-12 rounded-lg object-cover border border-[#e3d7da] bg-blush shrink-0" />
+                  <div class="flex flex-wrap gap-1.5 flex-1">
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 h-9 rounded-lg bg-burgundy hover:bg-burgundy-hover text-peach text-[12px] font-medium transition">
+                      <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                      <span id="cat-img-upload-label">Upload from PC</span>
+                      <input id="cat-img-file" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" onclick="AdminApp.openMediaPicker('cat-img-input')" class="px-3 h-9 rounded-lg bg-blush hover:bg-[#ecdce1] text-burgundy text-[12px] font-medium transition">Library</button>
+                  </div>
                 </div>
+                <input id="cat-img-input" type="text" value="assets/products/carpet-navy-room.jpg" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6] text-[12px] text-[#555]" placeholder="Or paste image URL..." />
               </div>
               <button type="submit" class="w-full h-10 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-medium">Save Category</button>
             </form>
@@ -586,14 +594,27 @@
               </select>
             </div>
           </div>
-          <div>
-            <label class="block text-[12px] font-semibold mb-1">Primary Image URL / Upload</label>
-            <div class="flex gap-2">
-              <input id="pe-image" required type="text" value="assets/products/clean-premium-carpet-crimson.jpg" class="flex-1 h-10 px-3 rounded-lg border border-[#ddd3d6] text-[12px]" />
-              <button type="button" onclick="AdminApp.openMediaPicker('pe-image')" class="px-3 h-10 rounded-lg bg-blush text-burgundy text-[12px] font-medium">Media</button>
+          <div class="sm:col-span-2 p-3.5 rounded-xl bg-blush/60 border border-[#ebe0e3] space-y-2.5">
+            <label class="block text-[12px] font-semibold text-burgundy">Primary Product Image (Direct Upload from PC or Media Library)</label>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+              <img id="pe-image-preview" src="assets/products/carpet-maroon-room.jpg" alt="Product preview" class="w-16 h-16 rounded-xl object-cover border border-[#dfd2d6] bg-white shrink-0 shadow-xs" />
+              <div class="flex-1 space-y-2 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-burgundy hover:bg-burgundy-hover text-peach text-[12px] font-medium shadow-xs transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span id="pe-image-upload-label">Upload from PC</span>
+                    <input id="pe-image-file" type="file" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" onclick="AdminApp.openMediaPicker('pe-image')" class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg bg-white border border-[#ddd3d6] hover:border-burgundy text-burgundy text-[12px] font-medium transition">
+                    <i data-lucide="images" class="w-3.5 h-3.5"></i>
+                    <span>Media Library</span>
+                  </button>
+                </div>
+                <input id="pe-image" required type="text" value="assets/products/carpet-maroon-room.jpg" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6] text-[12px] text-[#444]" placeholder="Image URL (auto-filled after PC upload)" />
+              </div>
             </div>
           </div>
-          <div>
+          <div class="sm:col-span-2">
             <label class="block text-[12px] font-semibold mb-1">Compare-At Old Price (৳, optional)</label>
             <input id="pe-compare" type="number" min="0" placeholder="e.g. 1550" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6]" />
           </div>
@@ -645,9 +666,16 @@
        ========================================================= -->
   <div id="media-picker-modal" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-[780px] max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-6 py-4 border-b border-[#efe7e9] flex items-center justify-between">
-        <h3 class="font-serif text-[22px] text-burgundy">Select Image from Media Library</h3>
-        <button onclick="AdminApp.closeModal('media-picker-modal')" class="p-1.5 rounded-full hover:bg-blush"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <div class="px-6 py-4 border-b border-[#efe7e9] flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-serif text-[22px] text-burgundy">Select or Upload Product Image</h3>
+        <div class="flex items-center gap-2">
+          <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[12px] font-medium transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span id="picker-upload-label">Upload from PC</span>
+            <input id="picker-file-input" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button onclick="AdminApp.closeModal('media-picker-modal')" class="p-1.5 rounded-full hover:bg-blush"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
       </div>
       <div id="media-picker-grid" class="p-5 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 gap-3"></div>
     </div>

@@ -419,10 +419,12 @@ const AdminApp = (() => {
   }
 
   async function openProductEditor(productId = null) {
-    if (!state.categories.length) {
+    try {
       const cRes = await api('/api/admin/categories');
-      state.categories = cRes.categories;
-    }
+      if (cRes && Array.isArray(cRes.categories) && cRes.categories.length) {
+        state.categories = cRes.categories;
+      }
+    } catch {}
     const catSelect = document.getElementById('pe-category');
     catSelect.innerHTML = state.categories.map((c) => `<option value="${c.name}">${c.name}</option>`).join('');
 
@@ -431,11 +433,18 @@ const AdminApp = (() => {
     document.getElementById('pe-id').value = p ? p.id : '';
     document.getElementById('pe-name').value = p ? p.name : '';
     document.getElementById('pe-short').value = p ? p.shortName : '';
-    catSelect.value = p ? p.category : (state.categories[0]?.name || 'Door Mat');
+    const targetCat = p ? p.category : (state.categories[0]?.name || 'Door Mat');
+    if (p && targetCat && !state.categories.some((c) => c.name === targetCat)) {
+      catSelect.innerHTML += `<option value="${targetCat}">${targetCat}</option>`;
+    }
+    catSelect.value = targetCat;
+    if (!catSelect.value && state.categories[0]) catSelect.value = state.categories[0].name;
     document.getElementById('pe-badge').value = p?.badge || '';
     document.getElementById('pe-stock').value = p ? p.stock : 50;
     document.getElementById('pe-status').value = p ? p.status : 'published';
-    document.getElementById('pe-image').value = p ? p.imageUrl : 'assets/products/clean-premium-carpet-crimson.jpg';
+    const imgUrl = p ? p.imageUrl : 'assets/products/carpet-maroon-room.jpg';
+    document.getElementById('pe-image').value = imgUrl;
+    updateImagePreview('pe-image-preview', imgUrl);
     document.getElementById('pe-compare').value = p?.compareAt || '';
     document.getElementById('pe-style').value = p ? p.style : 'Traditional';
     document.getElementById('pe-room').value = p ? p.room : 'Living Room';
@@ -707,9 +716,79 @@ const AdminApp = (() => {
     openModal('media-picker-modal');
   }
 
+  function updateImagePreview(previewId, url) {
+    const img = document.getElementById(previewId);
+    if (!img || !url) return;
+    img.src = url.startsWith('http') || url.startsWith('/') || url.startsWith('data:') ? url : `/${url}`;
+  }
+
+  function prepareImageForUpload(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read file from PC'));
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        // Compress large images (>1.8MB) cleanly to fit Vercel serverless limits fast
+        if (file.size <= 1.8 * 1024 * 1024) {
+          return resolve({ filename: file.name, dataUrl });
+        }
+        const img = new Image();
+        img.onerror = () => resolve({ filename: file.name, dataUrl });
+        img.onload = () => {
+          const maxDim = 1600;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const jpgName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+          resolve({ filename: jpgName, dataUrl: canvas.toDataURL('image/jpeg', 0.86) });
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadPcImageToField(file, targetInputId, previewId, labelId) {
+    if (!file) return;
+    const labelEl = labelId ? document.getElementById(labelId) : null;
+    const origText = labelEl ? labelEl.textContent : '';
+    if (labelEl) labelEl.textContent = 'Uploading…';
+    try {
+      const prepared = await prepareImageForUpload(file);
+      const res = await api('/api/admin/media/upload', {
+        method: 'POST',
+        body: JSON.stringify(prepared)
+      });
+      const url = res.url;
+      if (targetInputId) {
+        const inp = document.getElementById(targetInputId);
+        if (inp) inp.value = url;
+      }
+      if (previewId) updateImagePreview(previewId, url);
+      toast(`✓ Uploaded ${file.name} from PC!`);
+      state.media = []; // refresh cache next time Media opens
+      return url;
+    } catch (err) {
+      toast(err.message || 'Image upload failed', true);
+      return null;
+    } finally {
+      if (labelEl) labelEl.textContent = origText;
+    }
+  }
+
   function pickMedia(url) {
     if (state.mediaPickerTargetInput) {
       document.getElementById(state.mediaPickerTargetInput).value = url;
+      if (state.mediaPickerTargetInput === 'pe-image') updateImagePreview('pe-image-preview', url);
+      if (state.mediaPickerTargetInput === 'cat-img-input') updateImagePreview('cat-img-preview', url);
     }
     closeModal('media-picker-modal');
     toast('Image selected!');
@@ -813,18 +892,41 @@ const AdminApp = (() => {
     document.getElementById('media-file-input').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          await api('/api/admin/media/upload', {
-            method: 'POST',
-            body: JSON.stringify({ filename: file.name, dataUrl: reader.result })
-          });
-          toast(`Uploaded ${file.name} to Media Library!`);
-          await loadMedia();
-        } catch (err) { toast(err.message, true); }
-      };
-      reader.readAsDataURL(file);
+      await uploadPcImageToField(file, null, null, null);
+      await loadMedia();
+      e.target.value = '';
+    });
+
+    // Direct PC image upload inside Edit/Add Product modal
+    document.getElementById('pe-image-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      await uploadPcImageToField(file, 'pe-image', 'pe-image-preview', 'pe-image-upload-label');
+      e.target.value = '';
+    });
+    document.getElementById('pe-image')?.addEventListener('input', (e) => {
+      updateImagePreview('pe-image-preview', e.target.value.trim());
+    });
+
+    // Direct PC image upload inside Add Category form
+    document.getElementById('cat-img-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      await uploadPcImageToField(file, 'cat-img-input', 'cat-img-preview', 'cat-img-upload-label');
+      e.target.value = '';
+    });
+    document.getElementById('cat-img-input')?.addEventListener('input', (e) => {
+      updateImagePreview('cat-img-preview', e.target.value.trim());
+    });
+
+    // Direct PC image upload inside Media Picker modal
+    document.getElementById('picker-file-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const targetId = state.mediaPickerTargetInput;
+      const previewId = targetId === 'pe-image' ? 'pe-image-preview' : (targetId === 'cat-img-input' ? 'cat-img-preview' : null);
+      const url = await uploadPcImageToField(file, targetId, previewId, 'picker-upload-label');
+      if (url) closeModal('media-picker-modal');
       e.target.value = '';
     });
 
