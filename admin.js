@@ -431,7 +431,7 @@ const AdminApp = (() => {
     document.getElementById('pe-id').value = p ? p.id : '';
     document.getElementById('pe-name').value = p ? p.name : '';
     document.getElementById('pe-short').value = p ? p.shortName : '';
-    catSelect.value = p ? p.category : (state.categories[0]?.name || 'Premium Carpet');
+    catSelect.value = p ? p.category : (state.categories[0]?.name || 'Door Mat');
     document.getElementById('pe-badge').value = p?.badge || '';
     document.getElementById('pe-stock').value = p ? p.stock : 50;
     document.getElementById('pe-status').value = p ? p.status : 'published';

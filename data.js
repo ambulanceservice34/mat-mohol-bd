@@ -23,16 +23,16 @@ window.MM_DATA = {
     GBP: { code: 'GBP', symbol: '£', rate: 1 / 152, label: 'United Kingdom (GBP £)', flag: '🇬🇧' }
   },
 
-  // Official 8 Product Categories — 100% Real & Studio Product Photography
+  // Official 8 Product Categories (Exact Order)
   productCategories: [
-    { name: 'Premium Carpet', slug: 'Premium Carpet', subtitle: 'Velvet + Felt dot-coated carpets', imageKey: 'carpetMaroonRoom' },
-    { name: 'Floral Doormat', slug: 'Floral Doormat', subtitle: 'Botanical & embossed anti-slip mats from ৳330', imageKey: 'doormatCharcoalRose' },
-    { name: 'Prayer Mat', slug: 'Prayer Mat', subtitle: '80×120cm premium velvet জায়নামাজ', imageKey: 'cleanPrayerEmerald' },
-    { name: 'Kitchen Mat', slug: 'Kitchen Mat', subtitle: '2-piece Crystal Velvet kitchen sets', imageKey: 'cleanKitchen2pc' },
-    { name: 'Dining Runner', slug: 'Dining Runner', subtitle: '6+1 waterproof placemat & runner sets', imageKey: 'cleanDiningRed' },
-    { name: 'Welcome Mat', slug: 'Welcome Mat', subtitle: 'Non-slip entry door mats from ৳330', imageKey: 'cleanWelcomeTulip' },
-    { name: 'Lifestyle Carpet', slug: 'Lifestyle Carpet', subtitle: 'Royal living & bedside carpets', imageKey: 'carpetNavyRoom' },
-    { name: 'Round Table Mat Set', slug: 'Round Table Mat Set', subtitle: '6 & 7-piece floral & woven sets', imageKey: 'cleanRoundFloral' }
+    { name: 'Door Mat', slug: 'Door Mat', subtitle: 'Heavy-duty & velvet non-slip door mats from ৳350', imageKey: 'doormatCharcoalRose' },
+    { name: 'Flower Mat', slug: 'Flower Mat', subtitle: 'Botanical & blooming floral mats from ৳330', imageKey: 'cleanFloralRoyal' },
+    { name: 'Floor Mat', slug: 'Floor Mat', subtitle: 'Soft foldable & Persian floor mats from ৳550', imageKey: 'carpetTurquoiseRoom' },
+    { name: 'Bed Sheet Runner', slug: 'Bed Sheet Runner', subtitle: 'Velvet & woven bedside and bed runners', imageKey: 'cleanBedsideRunner' },
+    { name: 'Premium Carpets & Mats', slug: 'Premium Carpets & Mats', subtitle: 'Velvet + Felt dot-coated luxury carpets', imageKey: 'carpetNavyRoom' },
+    { name: 'Dining Table Mat Set', slug: 'Dining Table Mat Set', subtitle: '6+1 & 7-piece floral, woven & waterproof sets', imageKey: 'cleanRoundFloral' },
+    { name: 'Kitchen Mat', slug: 'Kitchen Mat', subtitle: '2-piece Crystal Velvet kitchen mat sets', imageKey: 'cleanKitchen2pc' },
+    { name: 'Prayer Mat', slug: 'Prayer Mat', subtitle: '80×120cm premium velvet জায়নামাজ', imageKey: 'cleanPrayerEmerald' }
   ],
 
   // Official Product Photography (Real Studio + Clean Catalog)
@@ -133,7 +133,7 @@ window.MM_DATA = {
       subtitle: 'Velvet Pile & Anti-Slip Dot Backing · 80×140cm',
       videoUrl: 'assets/videos/carpet-navy-demo.mp4',
       posterUrl: 'assets/products/carpet-navy-room.jpg',
-      category: 'Lifestyle Carpet'
+      category: 'Premium Carpets & Mats'
     },
     {
       productId: 'mm-01',
@@ -141,15 +141,15 @@ window.MM_DATA = {
       subtitle: 'Soft Plush Velvet + Overlock Border · 80×140cm',
       videoUrl: 'assets/videos/carpet-maroon-demo.mp4',
       posterUrl: 'assets/products/carpet-maroon-room.jpg',
-      category: 'Premium Carpet'
+      category: 'Premium Carpets & Mats'
     },
     {
       productId: 'mm-14',
       title: 'Cobalt Blue & Golden Persian',
-      subtitle: 'Royal Drawing Room Velvet Carpet · 80×140cm',
+      subtitle: 'Royal Drawing Room Velvet Floor Mat · 80×140cm',
       videoUrl: 'assets/videos/carpet-cobalt-demo.mp4',
       posterUrl: 'assets/products/carpet-cobalt-room.jpg',
-      category: 'Lifestyle Carpet'
+      category: 'Floor Mat'
     },
     {
       productId: 'mm-22',
@@ -157,7 +157,7 @@ window.MM_DATA = {
       subtitle: 'Luxury Dark Velvet + Non-Slip Grip · 80×140cm',
       videoUrl: 'assets/videos/carpet-black-demo.mp4',
       posterUrl: 'assets/products/carpet-black-room.jpg',
-      category: 'Premium Carpet'
+      category: 'Premium Carpets & Mats'
     },
     {
       productId: 'mm-23',
@@ -165,7 +165,7 @@ window.MM_DATA = {
       subtitle: 'Bright Sky Velvet + Gold Scrollwork · 80×140cm',
       videoUrl: 'assets/videos/carpet-turquoise-demo.mp4',
       posterUrl: 'assets/products/carpet-turquoise-room.jpg',
-      category: 'Lifestyle Carpet'
+      category: 'Floor Mat'
     }
   ],
 
@@ -173,25 +173,25 @@ window.MM_DATA = {
     {
       id: 'navy-lattice',
       eyebrow: 'Mat Mohol BD · Your Home, Our Care',
-      title: 'Royal Lattice Carpets',
+      title: 'Premium Carpets & Mats',
       subtitle: 'Real Velvet + Anti-Slip Dot Backing (80×140cm & Larger) · WhatsApp: 01406-188995',
-      cta: 'SHOP LIFESTYLE CARPETS',
-      filter: { category: 'Lifestyle Carpet' },
+      cta: 'SHOP PREMIUM CARPETS',
+      filter: { category: 'Premium Carpets & Mats' },
       imageKey: 'carpetNavyRoom'
     },
     {
       id: 'maroon-persian',
       eyebrow: 'Velvet + Felt · Watch Real Product Videos',
       title: 'Step Into Comfort',
-      subtitle: 'Doormats from ৳330 · Premium Carpets from ৳550 · Velvet Prayer Mats & Kitchen Sets',
-      cta: 'SHOP PREMIUM CARPETS',
-      filter: { category: 'Premium Carpet' },
+      subtitle: 'Door Mats & Flower Mats from ৳330 · Floor Mats from ৳550 · Prayer & Kitchen Mats',
+      cta: 'SHOP FLOOR MATS',
+      filter: { category: 'Floor Mat' },
       imageKey: 'carpetMaroonRoom'
     },
     {
       id: 'turquoise-baroque',
       eyebrow: 'New Arrival · Sky Turquoise & Cobalt Editions',
-      title: 'Luxury Living Room Rugs',
+      title: 'Luxury Living Room Mats',
       subtitle: 'RH Home Center, Farmgate, Green Road, Dhaka · Fast 64-District Delivery',
       cta: 'EXPLORE ALL CATEGORIES',
       filter: { title: 'All Carpets & Mats' },
@@ -199,17 +199,17 @@ window.MM_DATA = {
     }
   ],
 
-  // All 8 Product Categories featured first in Quick Category Strip
+  // All 8 Product Categories featured first in Quick Category Strip (Exact Order)
   quickCategories: [
-    { label: 'Premium Carpet', filter: { category: 'Premium Carpet' }, imageKey: 'carpetMaroonRoom' },
-    { label: 'Floral Doormat', filter: { category: 'Floral Doormat' }, imageKey: 'doormatCharcoalRose' },
-    { label: 'Prayer Mat', filter: { category: 'Prayer Mat' }, imageKey: 'cleanPrayerEmerald' },
+    { label: 'Door Mat', filter: { category: 'Door Mat' }, imageKey: 'doormatCharcoalRose' },
+    { label: 'Flower Mat', filter: { category: 'Flower Mat' }, imageKey: 'cleanFloralRoyal' },
+    { label: 'Floor Mat', filter: { category: 'Floor Mat' }, imageKey: 'carpetTurquoiseRoom' },
+    { label: 'Bed Sheet Runner', filter: { category: 'Bed Sheet Runner' }, imageKey: 'cleanBedsideRunner' },
+    { label: 'Premium Carpets & Mats', filter: { category: 'Premium Carpets & Mats' }, imageKey: 'carpetNavyRoom' },
+    { label: 'Dining Table Mat Set', filter: { category: 'Dining Table Mat Set' }, imageKey: 'cleanRoundFloral' },
     { label: 'Kitchen Mat', filter: { category: 'Kitchen Mat' }, imageKey: 'cleanKitchen2pc' },
-    { label: 'Dining Runner', filter: { category: 'Dining Runner' }, imageKey: 'cleanDiningRed' },
-    { label: 'Welcome Mat', filter: { category: 'Welcome Mat' }, imageKey: 'cleanWelcomeTulip' },
-    { label: 'Lifestyle Carpet', filter: { category: 'Lifestyle Carpet' }, imageKey: 'carpetNavyRoom' },
-    { label: 'Round Table Mat Set', filter: { category: 'Round Table Mat Set' }, imageKey: 'cleanRoundFloral' },
-    { label: 'New in', filter: { tab: 'new' }, imageKey: 'carpetTurquoiseRoom' },
+    { label: 'Prayer Mat', filter: { category: 'Prayer Mat' }, imageKey: 'cleanPrayerEmerald' },
+    { label: 'New in', filter: { tab: 'new' }, imageKey: 'carpetMaroonRoom' },
     { label: 'Best sellers', filter: { tab: 'bestsellers' }, imageKey: 'carpetCobaltRoom' },
     { label: 'Washable', filter: { washable: true }, imageKey: 'carpetBlackRoom' },
     { label: 'Sale', filter: { sale: true }, imageKey: 'cleanPremiumBeige' }
@@ -223,7 +223,7 @@ window.MM_DATA = {
       shortName: 'Deep Maroon Lattice Carpet',
       badge: 'No. 1 Best Seller',
       tabs: ['new', 'bestsellers', 'washable'],
-      category: 'Premium Carpet',
+      category: 'Premium Carpets & Mats',
       style: 'Traditional',
       color: 'Red',
       room: 'Living Room',
@@ -254,7 +254,7 @@ window.MM_DATA = {
       shortName: 'Midnight Black Lattice Carpet',
       badge: 'New Arrival',
       tabs: ['new', 'bestsellers', 'washable'],
-      category: 'Premium Carpet',
+      category: 'Premium Carpets & Mats',
       style: 'Traditional',
       color: 'Multi',
       room: 'Living Room',
@@ -285,7 +285,7 @@ window.MM_DATA = {
       shortName: 'Ivory & Gold Premium Carpet',
       badge: 'Best Seller',
       tabs: ['bestsellers', 'washable'],
-      category: 'Premium Carpet',
+      category: 'Premium Carpets & Mats',
       style: 'Vintage',
       color: 'Cream',
       room: 'Living Room',
@@ -314,7 +314,7 @@ window.MM_DATA = {
       shortName: 'Velvet+Cloth Carpet 50×80',
       badge: '৳550 Deal',
       tabs: ['bestsellers', 'washable'],
-      category: 'Premium Carpet',
+      category: 'Floor Mat',
       style: 'Traditional',
       color: 'Beige',
       room: 'Bedroom',
@@ -343,7 +343,7 @@ window.MM_DATA = {
       shortName: 'Emerald Royal Premium Carpet',
       badge: 'New Arrival',
       tabs: ['new'],
-      category: 'Premium Carpet',
+      category: 'Premium Carpets & Mats',
       style: 'Traditional',
       color: 'Green',
       room: 'Living Room',
@@ -374,7 +374,7 @@ window.MM_DATA = {
       shortName: 'Charcoal Embossed Rose Doormat',
       badge: 'New Arrival',
       tabs: ['new', 'bestsellers', 'doormats', 'washable'],
-      category: 'Floral Doormat',
+      category: 'Door Mat',
       style: 'Scandi',
       color: 'Multi',
       room: 'Hallway',
@@ -403,7 +403,7 @@ window.MM_DATA = {
       shortName: 'Royal Botanical Floral Doormat',
       badge: 'New Arrival',
       tabs: ['new', 'doormats', 'washable'],
-      category: 'Floral Doormat',
+      category: 'Flower Mat',
       style: 'Vintage',
       color: 'Red',
       room: 'Hallway',
@@ -432,7 +432,7 @@ window.MM_DATA = {
       shortName: 'Blush Rose Floral Doormat',
       badge: '৳330 Deal',
       tabs: ['bestsellers', 'doormats', 'washable'],
-      category: 'Floral Doormat',
+      category: 'Flower Mat',
       style: 'Vintage',
       color: 'Pink',
       room: 'Hallway',
@@ -607,7 +607,7 @@ window.MM_DATA = {
       shortName: '6+1 Dining Runner & Placemat Set',
       badge: 'Best Seller',
       tabs: ['bestsellers', 'new', 'washable', 'runners'],
-      category: 'Dining Runner',
+      category: 'Dining Table Mat Set',
       style: 'Traditional',
       color: 'Red',
       room: 'Dining',
@@ -635,7 +635,7 @@ window.MM_DATA = {
       shortName: 'Striped Woven Dining Runner',
       badge: 'New Arrival',
       tabs: ['new', 'washable', 'runners'],
-      category: 'Dining Runner',
+      category: 'Bed Sheet Runner',
       style: 'Scandi',
       color: 'Multi',
       room: 'Dining',
@@ -666,7 +666,7 @@ window.MM_DATA = {
       shortName: 'Blooming Tulip Welcome Mat',
       badge: '৳330 Deal',
       tabs: ['bestsellers', 'doormats', 'washable'],
-      category: 'Welcome Mat',
+      category: 'Flower Mat',
       style: 'Vintage',
       color: 'Pink',
       room: 'Hallway',
@@ -695,7 +695,7 @@ window.MM_DATA = {
       shortName: 'Caramel Ribbed Welcome Mat',
       badge: 'New Arrival',
       tabs: ['new', 'doormats', 'washable'],
-      category: 'Welcome Mat',
+      category: 'Door Mat',
       style: 'Scandi',
       color: 'Brown',
       room: 'Hallway',
@@ -723,7 +723,7 @@ window.MM_DATA = {
       shortName: 'Royal Velvet Welcome Mat 50×80',
       badge: 'Best Seller',
       tabs: ['bestsellers', 'doormats', 'washable'],
-      category: 'Welcome Mat',
+      category: 'Door Mat',
       style: 'Traditional',
       color: 'Red',
       room: 'Hallway',
@@ -753,7 +753,7 @@ window.MM_DATA = {
       shortName: 'Royal Navy Lattice Carpet',
       badge: 'No. 1 Best Seller',
       tabs: ['bestsellers', 'new', 'washable'],
-      category: 'Lifestyle Carpet',
+      category: 'Premium Carpets & Mats',
       style: 'Traditional',
       color: 'Blue',
       room: 'Living Room',
@@ -784,7 +784,7 @@ window.MM_DATA = {
       shortName: 'Cobalt Blue Persian Carpet',
       badge: 'Best Seller',
       tabs: ['bestsellers', 'new', 'washable'],
-      category: 'Lifestyle Carpet',
+      category: 'Floor Mat',
       style: 'Traditional',
       color: 'Blue',
       room: 'Living Room',
@@ -815,7 +815,7 @@ window.MM_DATA = {
       shortName: 'Sky Turquoise Baroque Carpet',
       badge: 'New Arrival',
       tabs: ['new', 'bestsellers', 'washable'],
-      category: 'Lifestyle Carpet',
+      category: 'Floor Mat',
       style: 'Vintage',
       color: 'Blue',
       room: 'Living Room',
@@ -846,7 +846,7 @@ window.MM_DATA = {
       shortName: 'Velvet+Felt Bedside Runner',
       badge: 'New Arrival',
       tabs: ['new', 'runners', 'washable'],
-      category: 'Lifestyle Carpet',
+      category: 'Bed Sheet Runner',
       style: 'Vintage',
       color: 'Beige',
       room: 'Bedroom',
@@ -876,7 +876,7 @@ window.MM_DATA = {
       shortName: '7-Pc Floral Round Table Mat Set',
       badge: 'Best Seller',
       tabs: ['bestsellers', 'new', 'washable'],
-      category: 'Round Table Mat Set',
+      category: 'Dining Table Mat Set',
       style: 'Vintage',
       color: 'Green',
       room: 'Dining',
@@ -904,7 +904,7 @@ window.MM_DATA = {
       shortName: 'Braided Woven Round Table Mat Set',
       badge: 'New Arrival',
       tabs: ['new', 'washable'],
-      category: 'Round Table Mat Set',
+      category: 'Dining Table Mat Set',
       style: 'Scandi',
       color: 'Beige',
       room: 'Dining',
@@ -930,34 +930,34 @@ window.MM_DATA = {
   ],
 
   editorialLooks: [
-    { productId: 'mm-21', roomImageKey: 'carpetNavyRoom', tagline: 'Lifestyle Carpet · Video' },
-    { productId: 'mm-01', roomImageKey: 'carpetMaroonRoom', tagline: 'Premium Carpet · Video' },
-    { productId: 'mm-14', roomImageKey: 'carpetCobaltRoom', tagline: 'Cobalt Persian · Video' },
-    { productId: 'mm-22', roomImageKey: 'carpetBlackRoom', tagline: 'Midnight Black · Video' },
-    { productId: 'mm-23', roomImageKey: 'carpetTurquoiseRoom', tagline: 'Sky Turquoise · Video' },
+    { productId: 'mm-21', roomImageKey: 'carpetNavyRoom', tagline: 'Premium Carpets & Mats · Video' },
+    { productId: 'mm-01', roomImageKey: 'carpetMaroonRoom', tagline: 'Premium Carpets & Mats · Video' },
+    { productId: 'mm-14', roomImageKey: 'carpetCobaltRoom', tagline: 'Floor Mat · Video' },
+    { productId: 'mm-22', roomImageKey: 'carpetBlackRoom', tagline: 'Premium Carpets & Mats · Video' },
+    { productId: 'mm-23', roomImageKey: 'carpetTurquoiseRoom', tagline: 'Floor Mat · Video' },
     { productId: 'mm-07', roomImageKey: 'cleanPrayerEmerald', tagline: 'Prayer Mat' }
   ],
 
   featuredLooks: [
-    { productId: 'mm-21', title: 'Royal Navy Lattice — Lifestyle Carpet', roomImageKey: 'carpetNavyRoom' },
-    { productId: 'mm-01', title: 'Deep Maroon Lattice — Premium Carpet', roomImageKey: 'carpetMaroonRoom' },
-    { productId: 'mm-22', title: 'Midnight Black Lattice — Premium Carpet', roomImageKey: 'carpetBlackRoom' },
-    { productId: 'mm-23', title: 'Sky Turquoise Baroque — Lifestyle Carpet', roomImageKey: 'carpetTurquoiseRoom' },
-    { productId: 'mm-24', title: 'Charcoal Embossed Rose — Floral Doormat', roomImageKey: 'doormatCharcoalRose' }
+    { productId: 'mm-21', title: 'Royal Navy Lattice — Premium Carpets & Mats', roomImageKey: 'carpetNavyRoom' },
+    { productId: 'mm-01', title: 'Deep Maroon Lattice — Premium Carpets & Mats', roomImageKey: 'carpetMaroonRoom' },
+    { productId: 'mm-22', title: 'Midnight Black Lattice — Premium Carpets & Mats', roomImageKey: 'carpetBlackRoom' },
+    { productId: 'mm-23', title: 'Sky Turquoise Baroque — Floor Mat', roomImageKey: 'carpetTurquoiseRoom' },
+    { productId: 'mm-24', title: 'Charcoal Embossed Rose — Door Mat', roomImageKey: 'doormatCharcoalRose' }
   ],
 
   cushionCollections: [
-    { title: 'Prayer Mat', subtitle: '80×120cm velvet জায়নামাজ', imageKey: 'cleanPrayerIvory', filter: { category: 'Prayer Mat' } },
-    { title: 'Floral Doormat', subtitle: 'Embossed & floral anti-slip · ৳330', imageKey: 'doormatCharcoalRose', filter: { category: 'Floral Doormat' } },
-    { title: 'Dining Runner', subtitle: '6+1 waterproof placemat sets', imageKey: 'cleanDiningStriped', filter: { category: 'Dining Runner' } },
-    { title: 'Round Table Mat Set', subtitle: '6 & 7-piece floral & woven sets', imageKey: 'cleanRoundWoven', filter: { category: 'Round Table Mat Set' } }
+    { title: 'Door Mat', subtitle: 'Heavy-duty & velvet door mats · ৳350', imageKey: 'doormatCharcoalRose', filter: { category: 'Door Mat' } },
+    { title: 'Flower Mat', subtitle: 'Botanical & tulip flower mats · ৳330', imageKey: 'cleanFloralRoyal', filter: { category: 'Flower Mat' } },
+    { title: 'Dining Table Mat Set', subtitle: '6+1 & 7-piece floral & woven sets', imageKey: 'cleanRoundFloral', filter: { category: 'Dining Table Mat Set' } },
+    { title: 'Prayer Mat', subtitle: '80×120cm velvet জায়নামাজ', imageKey: 'cleanPrayerIvory', filter: { category: 'Prayer Mat' } }
   ],
 
   collaborations: [
-    { title: 'Premium Carpet', subtitle: 'Velvet + Felt · Dot-Coated', imageKey: 'carpetMaroonRoom', filter: { category: 'Premium Carpet' } },
-    { title: 'Lifestyle Carpet', subtitle: 'Royal Navy, Cobalt & Turquoise', imageKey: 'carpetCobaltRoom', filter: { category: 'Lifestyle Carpet' } },
-    { title: 'Kitchen Mat', subtitle: '2-piece Crystal Velvet sets', imageKey: 'cleanKitchenModern', filter: { category: 'Kitchen Mat' } },
-    { title: 'Welcome Mat', subtitle: 'Tulip & ribbed entry mats · ৳330', imageKey: 'cleanWelcomeTulip', filter: { category: 'Welcome Mat' } }
+    { title: 'Premium Carpets & Mats', subtitle: 'Velvet + Felt · Dot-Coated', imageKey: 'carpetNavyRoom', filter: { category: 'Premium Carpets & Mats' } },
+    { title: 'Floor Mat', subtitle: 'Cobalt, Turquoise & Foldable Mats', imageKey: 'carpetCobaltRoom', filter: { category: 'Floor Mat' } },
+    { title: 'Bed Sheet Runner', subtitle: 'Velvet & handwoven bed runners', imageKey: 'cleanBedsideRunner', filter: { category: 'Bed Sheet Runner' } },
+    { title: 'Kitchen Mat', subtitle: '2-piece Crystal Velvet sets', imageKey: 'cleanKitchenModern', filter: { category: 'Kitchen Mat' } }
   ],
 
   communityGallery: [
@@ -970,14 +970,14 @@ window.MM_DATA = {
 
   shopBy: {
     category: [
-      { label: 'Premium Carpet', imageKey: 'carpetMaroonRoom', filter: { category: 'Premium Carpet' } },
-      { label: 'Floral Doormat', imageKey: 'doormatCharcoalRose', filter: { category: 'Floral Doormat' } },
-      { label: 'Prayer Mat', imageKey: 'cleanPrayerEmerald', filter: { category: 'Prayer Mat' } },
+      { label: 'Door Mat', imageKey: 'doormatCharcoalRose', filter: { category: 'Door Mat' } },
+      { label: 'Flower Mat', imageKey: 'cleanFloralRoyal', filter: { category: 'Flower Mat' } },
+      { label: 'Floor Mat', imageKey: 'carpetTurquoiseRoom', filter: { category: 'Floor Mat' } },
+      { label: 'Bed Sheet Runner', imageKey: 'cleanBedsideRunner', filter: { category: 'Bed Sheet Runner' } },
+      { label: 'Premium Carpets & Mats', imageKey: 'carpetNavyRoom', filter: { category: 'Premium Carpets & Mats' } },
+      { label: 'Dining Table Mat Set', imageKey: 'cleanRoundFloral', filter: { category: 'Dining Table Mat Set' } },
       { label: 'Kitchen Mat', imageKey: 'cleanKitchen2pc', filter: { category: 'Kitchen Mat' } },
-      { label: 'Dining Runner', imageKey: 'cleanDiningRed', filter: { category: 'Dining Runner' } },
-      { label: 'Welcome Mat', imageKey: 'cleanWelcomeTulip', filter: { category: 'Welcome Mat' } },
-      { label: 'Lifestyle Carpet', imageKey: 'carpetNavyRoom', filter: { category: 'Lifestyle Carpet' } },
-      { label: 'Round Table Mat Set', imageKey: 'cleanRoundFloral', filter: { category: 'Round Table Mat Set' } }
+      { label: 'Prayer Mat', imageKey: 'cleanPrayerEmerald', filter: { category: 'Prayer Mat' } }
     ],
     colour: [
       { label: 'Red', swatch: '#8b2e37', filter: { color: 'Red' } },
@@ -990,14 +990,14 @@ window.MM_DATA = {
       { label: 'Multi', swatch: 'linear-gradient(135deg,#8b2e37 0%,#c9a96e 35%,#1e5237 68%,#1e3c78 100%)', filter: { color: 'Multi' } }
     ],
     size: [
-      { label: '80 × 140cm', sub: 'Premium Carpet', ratio: 'w-14 h-20', filter: { category: 'Premium Carpet' } },
-      { label: '50 × 80cm', sub: 'Velvet Carpet (৳550)', ratio: 'w-12 h-16', filter: { category: 'Premium Carpet' } },
-      { label: '50 × 150cm', sub: 'Bedside Runner', ratio: 'w-7 h-24', filter: { category: 'Lifestyle Carpet' } },
+      { label: '80 × 140cm', sub: 'Premium Carpets & Mats', ratio: 'w-14 h-20', filter: { category: 'Premium Carpets & Mats' } },
+      { label: '50 × 80cm', sub: 'Floor Mat (৳550)', ratio: 'w-12 h-16', filter: { category: 'Floor Mat' } },
+      { label: '50 × 150cm', sub: 'Bed Sheet Runner', ratio: 'w-7 h-24', filter: { category: 'Bed Sheet Runner' } },
       { label: '80 × 120cm', sub: 'Velvet Prayer Mat', ratio: 'w-12 h-18', filter: { category: 'Prayer Mat' } },
       { label: '40×120 + 60×40', sub: '2-Pc Kitchen Mat', ratio: 'w-8 h-20', filter: { category: 'Kitchen Mat' } },
-      { label: '35 × 150cm + 6', sub: 'Dining Runner Set', ratio: 'w-6 h-24', filter: { category: 'Dining Runner' } },
-      { label: '40 × 60cm', sub: 'Door & Welcome (৳330)', ratio: 'w-14 h-10', filter: { category: 'Floral Doormat' } },
-      { label: '6 Round + 1', sub: 'Round Table Mat Set', ratio: 'w-16 h-16 rounded-full', filter: { category: 'Round Table Mat Set' } }
+      { label: '6+1 & 7-Piece', sub: 'Dining Table Mat Set', ratio: 'w-16 h-16 rounded-full', filter: { category: 'Dining Table Mat Set' } },
+      { label: '40 × 60cm', sub: 'Door Mat (৳350)', ratio: 'w-14 h-10', filter: { category: 'Door Mat' } },
+      { label: '40 × 60cm Floral', sub: 'Flower Mat (৳330)', ratio: 'w-14 h-10', filter: { category: 'Flower Mat' } }
     ],
     style: [
       { label: 'Traditional', imageKey: 'cleanPremiumCrimson', filter: { style: 'Traditional' } },

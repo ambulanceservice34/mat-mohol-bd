@@ -352,8 +352,8 @@ const MMApp = (() => {
       bestsellers: 'Best Sellers',
       washable: 'Washable Collection',
       prayer: 'Prayer Mats',
-      doormats: 'Floral & Welcome Doormats',
-      runners: 'Dining Runners & Kitchen Mats'
+      doormats: 'Door Mats & Flower Mats',
+      runners: 'Bed Sheet Runners & Kitchen Mats'
     };
     const viewBtn = document.getElementById('view-tab-all-btn');
     if (viewBtn) {
