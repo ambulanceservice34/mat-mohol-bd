@@ -79,18 +79,18 @@
       <form id="admin-login-form" class="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 space-y-4">
         <div>
           <label class="block text-[13px] font-semibold text-[#333333] mb-1.5">Username or Email</label>
-          <input id="login-username" type="text" required value="admin" class="w-full h-11 px-4 rounded-xl border border-[#ddd3d6] bg-[#faf8f8] text-[14px] focus:outline-none focus:border-burgundy focus:bg-white" />
+          <input id="login-username" type="text" required autocomplete="username" placeholder="Enter admin username" class="w-full h-11 px-4 rounded-xl border border-[#ddd3d6] bg-[#faf8f8] text-[14px] focus:outline-none focus:border-burgundy focus:bg-white" />
         </div>
         <div>
           <label class="block text-[13px] font-semibold text-[#333333] mb-1.5">Password</label>
-          <input id="login-password" type="password" required value="matmohol2026" class="w-full h-11 px-4 rounded-xl border border-[#ddd3d6] bg-[#faf8f8] text-[14px] focus:outline-none focus:border-burgundy focus:bg-white" />
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter admin password" class="w-full h-11 px-4 rounded-xl border border-[#ddd3d6] bg-[#faf8f8] text-[14px] focus:outline-none focus:border-burgundy focus:bg-white" />
         </div>
         <div id="login-error" class="hidden text-[13px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2"></div>
         <button type="submit" class="w-full h-11 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach font-mono text-[12px] uppercase tracking-[0.14em] font-semibold transition shadow">
           Log In to Dashboard
         </button>
         <div class="pt-2 border-t border-[#efe7e9] flex items-center justify-between text-[12px] text-rose">
-          <span>Default: <code>admin</code> / <code>matmohol2026</code></span>
+          <span>🔒 Protected Admin Console</span>
           <a href="/" class="text-burgundy font-medium hover:underline">← Back to Store</a>
         </div>
       </form>
