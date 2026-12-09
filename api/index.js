@@ -440,13 +440,361 @@ function attachMedia(prod, mediaMap) {
   return prod;
 }
 
+const DEFAULT_COURIER_CONFIG = {
+  autoSendEnabled: true,
+  autoTrigger: 'on_checkout', // 'on_checkout' | 'on_confirm'
+  defaultProvider: 'steadfast', // 'steadfast' | 'pathao' | 'redx' | 'webhook'
+  providers: {
+    steadfast: {
+      name: 'Steadfast Courier',
+      enabled: true,
+      mode: 'sandbox', // 'sandbox' | 'live'
+      baseUrl: 'https://portal.packzy.com/api/v1',
+      apiKey: '',
+      secretKey: ''
+    },
+    pathao: {
+      name: 'Pathao Courier',
+      enabled: false,
+      mode: 'sandbox',
+      liveBaseUrl: 'https://api-hermes.pathao.com',
+      sandboxBaseUrl: 'https://courier-api-sandbox.pathao.com',
+      clientId: '',
+      clientSecret: '',
+      username: '',
+      password: '',
+      storeId: ''
+    },
+    redx: {
+      name: 'RedX Logistics',
+      enabled: false,
+      mode: 'sandbox',
+      liveBaseUrl: 'https://openapi.redx.com.bd/v1.0.0-beta',
+      sandboxBaseUrl: 'https://sandbox.redx.com.bd/v1.0.0-beta',
+      accessToken: '',
+      pickupStoreId: '',
+      defaultAreaId: '1'
+    },
+    webhook: {
+      name: 'Custom Courier / Webhook',
+      enabled: false,
+      mode: 'live',
+      webhookUrl: '',
+      authHeader: ''
+    }
+  }
+};
+
+function mergeCourierConfig(saved) {
+  const s = saved && typeof saved === 'object' ? saved : {};
+  const providers = {};
+  for (const key of Object.keys(DEFAULT_COURIER_CONFIG.providers)) {
+    providers[key] = { ...DEFAULT_COURIER_CONFIG.providers[key], ...((s.providers && s.providers[key]) || {}) };
+  }
+  return {
+    autoSendEnabled: s.autoSendEnabled !== undefined ? Boolean(s.autoSendEnabled) : DEFAULT_COURIER_CONFIG.autoSendEnabled,
+    autoTrigger: s.autoTrigger || DEFAULT_COURIER_CONFIG.autoTrigger,
+    defaultProvider: s.defaultProvider || DEFAULT_COURIER_CONFIG.defaultProvider,
+    providers
+  };
+}
+
+async function getCourierConfig() {
+  const saved = await getJsonSetting('courier_integrations_config');
+  return mergeCourierConfig(saved);
+}
+
 function attachCourier(order, courierMap) {
   const c = courierMap && courierMap[order.orderRef];
+  order.courierProvider = (c && c.courierProvider) || '';
   order.courierName = (c && c.courierName) || '';
+  order.consignmentId = (c && c.consignmentId) || '';
   order.trackingCode = (c && c.trackingCode) || '';
   order.courierNote = (c && c.courierNote) || '';
   order.trackingUrl = (c && c.trackingUrl) || '';
+  order.courierStatus = (c && c.courierStatus) || '';
+  order.dispatchState = (c && c.dispatchState) || '';
+  order.autoDispatched = Boolean(c && c.autoDispatched);
+  order.dispatchedAt = (c && c.dispatchedAt) || '';
+  order.lastSyncedAt = (c && c.lastSyncedAt) || '';
+  order.dispatchError = (c && c.dispatchError) || '';
   return order;
+}
+
+function normalizeBdPhone(phone) {
+  let d = String(phone || '').replace(/[^0-9]/g, '');
+  if (d.startsWith('880') && d.length >= 13) d = '0' + d.slice(3);
+  if (d.length === 10 && d.startsWith('1')) d = '0' + d;
+  return d.slice(0, 11) || String(phone || '');
+}
+
+function buildTrackingUrl(providerId, code) {
+  if (!code) return '';
+  if (providerId === 'steadfast') return `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
+  if (providerId === 'pathao') return `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(code)}`;
+  if (providerId === 'redx') return `https://redx.com.bd/track-global-parcel/?trackingId=${encodeURIComponent(code)}`;
+  return '';
+}
+
+async function dispatchOrderToCourier(order, providerOverride = null, triggerSource = 'manual') {
+  const cfg = await getCourierConfig();
+  const providerId = providerOverride || cfg.defaultProvider || 'steadfast';
+  const p = (cfg.providers && cfg.providers[providerId]) || cfg.providers.steadfast;
+  const nowIso = new Date().toISOString();
+  const codAmount = (order.paymentStatus === 'paid') ? 0 : Math.round(Number(order.total || 0));
+  const itemSummary = (order.items || []).map((i) => `${i.name}${i.size ? ` (${i.size})` : ''} ×${i.qty || 1}`).join(', ').slice(0, 220) || 'Mat Mohol BD Parcel';
+  const phone11 = normalizeBdPhone(order.phone);
+  const fullAddr = [order.address, order.district].filter(Boolean).join(', ');
+
+  let entry = {
+    courierProvider: providerId,
+    courierName: p.name || providerId,
+    consignmentId: '',
+    trackingCode: '',
+    courierNote: order.notes || `${itemSummary} · Mat Mohol BD`,
+    trackingUrl: '',
+    courierStatus: 'in_review',
+    dispatchState: 'sandbox_booked',
+    autoDispatched: triggerSource.startsWith('auto'),
+    triggerSource,
+    dispatchedAt: nowIso,
+    lastSyncedAt: nowIso,
+    dispatchError: '',
+    updatedAt: nowIso
+  };
+
+  try {
+    if (providerId === 'steadfast' && p.mode === 'live' && p.apiKey && p.secretKey) {
+      const base = (p.baseUrl || 'https://portal.packzy.com/api/v1').replace(/\/$/, '');
+      const resp = await fetch(`${base}/create_order`, {
+        method: 'POST',
+        headers: {
+          'Api-Key': p.apiKey,
+          'Secret-Key': p.secretKey,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          invoice: order.orderRef,
+          recipient_name: order.customerName,
+          recipient_phone: phone11,
+          recipient_address: fullAddr,
+          cod_amount: codAmount,
+          note: entry.courierNote
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data && (data.status === 200 || data.consignment)) {
+        const c = data.consignment || data;
+        entry.consignmentId = String(c.consignment_id || '');
+        entry.trackingCode = String(c.tracking_code || c.consignment_id || '');
+        entry.courierStatus = String(c.status || 'in_review');
+        entry.trackingUrl = buildTrackingUrl('steadfast', entry.trackingCode);
+        entry.dispatchState = 'live_booked';
+      } else {
+        entry.dispatchState = 'failed';
+        entry.dispatchError = data.message || (data.errors && JSON.stringify(data.errors)) || `Steadfast HTTP ${resp.status}`;
+      }
+    } else if (providerId === 'pathao' && p.mode === 'live' && p.clientId && p.clientSecret && p.username && p.password && p.storeId) {
+      const base = (p.liveBaseUrl || 'https://api-hermes.pathao.com').replace(/\/$/, '');
+      const tokResp = await fetch(`${base}/aladdin/api/v1/issue-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          client_id: p.clientId,
+          client_secret: p.clientSecret,
+          username: p.username,
+          password: p.password,
+          grant_type: 'password'
+        })
+      });
+      const tokData = await tokResp.json().catch(() => ({}));
+      if (!tokResp.ok || !tokData.access_token) {
+        entry.dispatchState = 'failed';
+        entry.dispatchError = tokData.message || `Pathao Auth HTTP ${tokResp.status}`;
+      } else {
+        const ordResp = await fetch(`${base}/aladdin/api/v1/orders`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${tokData.access_token}`,
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            store_id: Number(p.storeId),
+            merchant_order_id: order.orderRef,
+            recipient_name: order.customerName,
+            recipient_phone: phone11,
+            recipient_address: fullAddr,
+            delivery_type: 48,
+            item_type: 2,
+            special_instruction: entry.courierNote,
+            item_quantity: Math.max(1, (order.items || []).reduce((s, i) => s + Number(i.qty || 1), 0)),
+            item_weight: '1.0',
+            item_description: itemSummary,
+            amount_to_collect: codAmount
+          })
+        });
+        const ordData = await ordResp.json().catch(() => ({}));
+        const cid = ordData && ordData.data && ordData.data.consignment_id;
+        if (ordResp.ok && cid) {
+          entry.consignmentId = String(cid);
+          entry.trackingCode = String(cid);
+          entry.courierStatus = String(ordData.data.order_status || 'Pending');
+          entry.trackingUrl = buildTrackingUrl('pathao', entry.trackingCode);
+          entry.dispatchState = 'live_booked';
+        } else {
+          entry.dispatchState = 'failed';
+          entry.dispatchError = ordData.message || `Pathao Order HTTP ${ordResp.status}`;
+        }
+      }
+    } else if (providerId === 'redx' && p.mode === 'live' && p.accessToken) {
+      const base = (p.liveBaseUrl || 'https://openapi.redx.com.bd/v1.0.0-beta').replace(/\/$/, '');
+      const resp = await fetch(`${base}/parcel`, {
+        method: 'POST',
+        headers: {
+          'API-ACCESS-TOKEN': `Bearer ${p.accessToken}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          customer_name: order.customerName,
+          customer_phone: phone11,
+          delivery_area: order.district || 'Dhaka',
+          delivery_area_id: Number(p.defaultAreaId || 1),
+          customer_address: fullAddr,
+          merchant_invoice_id: order.orderRef,
+          cash_collection_amount: codAmount,
+          parcel_weight: 1000,
+          instruction: entry.courierNote,
+          ...(p.pickupStoreId ? { pickup_store_id: Number(p.pickupStoreId) } : {})
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data && data.tracking_id) {
+        entry.consignmentId = String(data.tracking_id);
+        entry.trackingCode = String(data.tracking_id);
+        entry.courierStatus = 'parcel_created';
+        entry.trackingUrl = buildTrackingUrl('redx', entry.trackingCode);
+        entry.dispatchState = 'live_booked';
+      } else {
+        entry.dispatchState = 'failed';
+        entry.dispatchError = data.message || `RedX HTTP ${resp.status}`;
+      }
+    } else if (providerId === 'webhook' && p.webhookUrl) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (p.authHeader) headers['Authorization'] = p.authHeader;
+      const resp = await fetch(p.webhookUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ event: 'order.courier_dispatch', store: 'Mat Mohol BD', codAmount, order })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok) {
+        entry.consignmentId = String(data.consignment_id || data.id || `WH-${order.orderRef.replace(/[^A-Z0-9]/gi, '')}`);
+        entry.trackingCode = String(data.tracking_code || data.trackingId || entry.consignmentId);
+        entry.courierStatus = String(data.status || 'dispatched');
+        entry.trackingUrl = String(data.tracking_url || '');
+        entry.dispatchState = 'live_booked';
+      } else {
+        entry.dispatchState = 'failed';
+        entry.dispatchError = data.message || `Webhook HTTP ${resp.status}`;
+      }
+    } else {
+      // Sandbox / Auto-Queue Simulation (ready to go Live once API keys are saved)
+      const prefix = providerId === 'pathao' ? 'PTH' : providerId === 'redx' ? 'RDX' : providerId === 'webhook' ? 'WHK' : 'SF';
+      const rand = Math.floor(100000 + Math.random() * 899999);
+      entry.consignmentId = `${prefix}${rand}`;
+      entry.trackingCode = `${prefix}-${order.orderRef.replace('MM-', '')}${String(rand).slice(0, 3)}`;
+      entry.trackingUrl = buildTrackingUrl(providerId, entry.trackingCode);
+      entry.courierStatus = 'in_review';
+      entry.dispatchState = 'sandbox_booked';
+      entry.courierNote = `Auto-queued for ${p.name} (${p.mode === 'live' ? 'Add API Keys to send live' : 'Sandbox Test Mode'})`;
+    }
+  } catch (err) {
+    entry.dispatchState = 'failed';
+    entry.dispatchError = (err && err.message) || 'Courier API request failed.';
+  }
+
+  const courierMap = await getJsonSetting('order_courier_tracking');
+  courierMap[order.orderRef] = entry;
+  await setJsonSetting('order_courier_tracking', courierMap);
+  return { entry, courierMap };
+}
+
+async function syncOrderCourierStatus(order) {
+  const cfg = await getCourierConfig();
+  const courierMap = await getJsonSetting('order_courier_tracking');
+  const prev = courierMap[order.orderRef];
+  if (!prev || !prev.trackingCode) {
+    return { ok: false, error: 'Order has no courier tracking code yet. Send it to a courier first.' };
+  }
+  const providerId = prev.courierProvider || (prev.courierName.toLowerCase().includes('pathao') ? 'pathao' : prev.courierName.toLowerCase().includes('redx') ? 'redx' : 'steadfast');
+  const p = (cfg.providers && cfg.providers[providerId]) || {};
+  const nowIso = new Date().toISOString();
+  let liveStatus = prev.courierStatus || 'in_review';
+  let liveSource = 'cached';
+  let note = prev.courierNote || '';
+
+  try {
+    if (providerId === 'steadfast' && p.apiKey && p.secretKey) {
+      const base = (p.baseUrl || 'https://portal.packzy.com/api/v1').replace(/\/$/, '');
+      const resp = await fetch(`${base}/status_by_trackingcode/${encodeURIComponent(prev.trackingCode)}`, {
+        headers: { 'Api-Key': p.apiKey, 'Secret-Key': p.secretKey, 'Accept': 'application/json' }
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data && data.delivery_status) {
+        liveStatus = String(data.delivery_status);
+        liveSource = 'steadfast_live_api';
+      }
+    } else if (providerId === 'pathao' && p.clientId && p.clientSecret && p.username && p.password) {
+      const base = (p.mode === 'live' ? p.liveBaseUrl : p.sandboxBaseUrl || 'https://api-hermes.pathao.com').replace(/\/$/, '');
+      const tokResp = await fetch(`${base}/aladdin/api/v1/issue-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: p.clientId, client_secret: p.clientSecret, username: p.username, password: p.password, grant_type: 'password' })
+      });
+      const tokData = await tokResp.json().catch(() => ({}));
+      if (tokData && tokData.access_token) {
+        const stResp = await fetch(`${base}/aladdin/api/v1/orders/${encodeURIComponent(prev.consignmentId || prev.trackingCode)}/info`, {
+          headers: { 'Authorization': `Bearer ${tokData.access_token}`, 'Accept': 'application/json' }
+        });
+        const stData = await stResp.json().catch(() => ({}));
+        if (stResp.ok && stData && stData.data && stData.data.order_status) {
+          liveStatus = String(stData.data.order_status);
+          liveSource = 'pathao_live_api';
+        }
+      }
+    } else if (providerId === 'redx' && p.accessToken) {
+      const base = (p.mode === 'live' ? p.liveBaseUrl : p.sandboxBaseUrl || 'https://openapi.redx.com.bd/v1.0.0-beta').replace(/\/$/, '');
+      const resp = await fetch(`${base}/parcel/track/${encodeURIComponent(prev.trackingCode)}`, {
+        headers: { 'API-ACCESS-TOKEN': `Bearer ${p.accessToken}`, 'Accept': 'application/json' }
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data && Array.isArray(data.tracking) && data.tracking.length) {
+        const latest = data.tracking[data.tracking.length - 1];
+        liveStatus = String(latest.message_en || 'in_transit');
+        note = latest.message_bn || latest.message_en || note;
+        liveSource = 'redx_live_api';
+      }
+    } else {
+      liveSource = 'sandbox_simulator';
+      liveStatus = order.orderStatus === 'Delivered' ? 'delivered' : order.orderStatus === 'Shipped' ? 'in_transit' : 'pending_pickup';
+    }
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || 'Live sync failed.' };
+  }
+
+  courierMap[order.orderRef] = { ...prev, courierStatus: liveStatus, courierNote: note, lastSyncedAt: nowIso, updatedAt: nowIso };
+  await setJsonSetting('order_courier_tracking', courierMap);
+
+  const low = liveStatus.toLowerCase();
+  if (low === 'delivered' && order.orderStatus !== 'Delivered') {
+    await sb(`mm_orders?order_ref=eq.${encodeURIComponent(order.orderRef)}`, { method: 'PATCH', body: { order_status: 'Delivered', updated_at: nowIso } });
+  } else if ((low.includes('transit') || low.includes('picked') || low.includes('dispatch')) && order.orderStatus !== 'Shipped' && order.orderStatus !== 'Delivered') {
+    await sb(`mm_orders?order_ref=eq.${encodeURIComponent(order.orderRef)}`, { method: 'PATCH', body: { order_status: 'Shipped', updated_at: nowIso } });
+  }
+  return { ok: true, liveStatus, liveSource, tracking: courierMap[order.orderRef] };
 }
 
 async function getAuthUser(req) {
@@ -679,9 +1027,23 @@ module.exports = async function handler(req, res) {
         }]
       });
 
-      const orderObj = mapOrder(inserted[0]);
+      let orderObj = mapOrder(inserted[0]);
       const payment = await initiatePayment(gw, orderObj, originUrl);
-      return sendJson(res, { order: orderObj, payment }, 201);
+
+      // Auto-send order request to configured Bangladesh Courier API if enabled
+      let courierDispatch = null;
+      try {
+        const cCfg = await getCourierConfig();
+        if (cCfg.autoSendEnabled && cCfg.autoTrigger === 'on_checkout') {
+          const disp = await dispatchOrderToCourier(orderObj, null, 'auto_checkout');
+          orderObj = attachCourier(orderObj, disp.courierMap);
+          courierDispatch = disp.entry;
+        }
+      } catch (e) {
+        console.error('Auto courier dispatch note:', e && e.message);
+      }
+
+      return sendJson(res, { order: orderObj, payment, courierDispatch }, 201);
     }
 
     if (method === 'POST' && path === '/api/payments/confirm') {
@@ -699,7 +1061,16 @@ module.exports = async function handler(req, res) {
         prefer: 'return=representation',
         body: { payment_status: 'paid', order_status: 'Confirmed', transaction_id: trxId, notes, updated_at: new Date().toISOString() }
       });
-      return sendJson(res, { ok: true, order: mapOrder(updated[0]) });
+      let orderObj = mapOrder(updated[0]);
+      try {
+        const cCfg = await getCourierConfig();
+        const cmap = await getJsonSetting('order_courier_tracking');
+        if (cCfg.autoSendEnabled && cCfg.autoTrigger === 'on_confirm' && !(cmap[orderRef] && cmap[orderRef].trackingCode)) {
+          const disp = await dispatchOrderToCourier(orderObj, null, 'auto_confirm');
+          orderObj = attachCourier(orderObj, disp.courierMap);
+        }
+      } catch {}
+      return sendJson(res, { ok: true, order: orderObj });
     }
 
     /* ---- ADMIN AUTH ---- */
@@ -937,16 +1308,29 @@ module.exports = async function handler(req, res) {
       if (b.transactionId !== undefined) patch.transaction_id = b.transactionId;
       if (b.notes !== undefined) patch.notes = b.notes;
       const updated = await sb(`mm_orders?order_ref=eq.${encodeURIComponent(oid)}`, { method: 'PATCH', prefer: 'return=representation', body: patch });
-      const courierMap = await getJsonSetting('order_courier_tracking');
+      let courierMap = await getJsonSetting('order_courier_tracking');
       if (b.courierName !== undefined || b.trackingCode !== undefined || b.courierNote !== undefined || b.trackingUrl !== undefined) {
+        const prev = courierMap[oid] || {};
         courierMap[oid] = {
-          courierName: (b.courierName ?? courierMap[oid]?.courierName ?? '').trim(),
-          trackingCode: (b.trackingCode ?? courierMap[oid]?.trackingCode ?? '').trim(),
-          courierNote: (b.courierNote ?? courierMap[oid]?.courierNote ?? '').trim(),
-          trackingUrl: (b.trackingUrl ?? courierMap[oid]?.trackingUrl ?? '').trim(),
+          ...prev,
+          courierName: (b.courierName ?? prev.courierName ?? '').trim(),
+          trackingCode: (b.trackingCode ?? prev.trackingCode ?? '').trim(),
+          courierNote: (b.courierNote ?? prev.courierNote ?? '').trim(),
+          trackingUrl: (b.trackingUrl ?? prev.trackingUrl ?? '').trim(),
+          dispatchState: prev.dispatchState || ((b.trackingCode || '').trim() ? 'manual_booked' : ''),
           updatedAt: new Date().toISOString()
         };
         await setJsonSetting('order_courier_tracking', courierMap);
+      }
+      // Auto-send to courier when Admin confirms order (if trigger = 'on_confirm')
+      if (b.orderStatus === 'Confirmed' && !(courierMap[oid] && courierMap[oid].trackingCode)) {
+        try {
+          const cCfg = await getCourierConfig();
+          if (cCfg.autoSendEnabled && cCfg.autoTrigger === 'on_confirm') {
+            const disp = await dispatchOrderToCourier(mapOrder(updated[0]), null, 'auto_confirm');
+            courierMap = disp.courierMap;
+          }
+        } catch {}
       }
       return sendJson(res, { order: attachCourier(mapOrder(updated[0]), courierMap) });
     }
@@ -955,6 +1339,128 @@ module.exports = async function handler(req, res) {
       const oid = decodeURIComponent(path.split('/api/admin/orders/')[1]);
       await sb(`mm_orders?order_ref=eq.${encodeURIComponent(oid)}`, { method: 'DELETE' });
       return sendJson(res, { ok: true });
+    }
+
+    /* ---- ADMIN COURIER AUTOMATION & LIVE TRACKING ---- */
+    if (method === 'GET' && path === '/api/admin/couriers') {
+      const [config, rows, courierMap] = await Promise.all([
+        getCourierConfig(),
+        sb('mm_orders?select=*&order=id.desc'),
+        getJsonSetting('order_courier_tracking')
+      ]);
+      const orders = (rows || []).map((r) => attachCourier(mapOrder(r), courierMap));
+      const bookedCount = orders.filter((o) => o.trackingCode).length;
+      const autoCount = orders.filter((o) => o.autoDispatched).length;
+      const pendingDispatch = orders.filter((o) => !o.trackingCode && o.orderStatus !== 'Cancelled' && o.orderStatus !== 'Delivered').length;
+      return sendJson(res, { config, orders, stats: { totalOrders: orders.length, bookedCount, autoCount, pendingDispatch } });
+    }
+
+    if (method === 'PUT' && path === '/api/admin/couriers/config') {
+      const b = await readBody(req);
+      const current = await getCourierConfig();
+      const next = mergeCourierConfig({
+        autoSendEnabled: b.autoSendEnabled !== undefined ? Boolean(b.autoSendEnabled) : current.autoSendEnabled,
+        autoTrigger: b.autoTrigger || current.autoTrigger,
+        defaultProvider: b.defaultProvider || current.defaultProvider,
+        providers: {
+          steadfast: { ...current.providers.steadfast, ...((b.providers && b.providers.steadfast) || {}) },
+          pathao: { ...current.providers.pathao, ...((b.providers && b.providers.pathao) || {}) },
+          redx: { ...current.providers.redx, ...((b.providers && b.providers.redx) || {}) },
+          webhook: { ...current.providers.webhook, ...((b.providers && b.providers.webhook) || {}) }
+        }
+      });
+      await setJsonSetting('courier_integrations_config', next);
+      return sendJson(res, { ok: true, config: next });
+    }
+
+    if (method === 'POST' && path === '/api/admin/couriers/test') {
+      const b = await readBody(req);
+      const pid = (b.providerId || 'steadfast').toLowerCase();
+      const cfg = await getCourierConfig();
+      const p = cfg.providers[pid];
+      if (!p) return sendJson(res, { error: 'Unknown courier provider.' }, 404);
+      if (pid === 'steadfast') {
+        if (!p.apiKey || !p.secretKey) {
+          return sendJson(res, { ok: true, message: 'Steadfast Auto-Booking Sandbox Ready! Paste your Api-Key & Secret-Key from portal.packzy.com and set Live mode to send real parcels.' });
+        }
+        try {
+          const base = (p.baseUrl || 'https://portal.packzy.com/api/v1').replace(/\/$/, '');
+          const r = await fetch(`${base}/get_balance`, { headers: { 'Api-Key': p.apiKey, 'Secret-Key': p.secretKey, 'Accept': 'application/json' } });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d && (d.status === 200 || d.current_balance !== undefined)) {
+            return sendJson(res, { ok: true, message: `Steadfast Live Connected! Current Balance: ৳${Number(d.current_balance || 0).toLocaleString()}` });
+          }
+          return sendJson(res, { ok: false, message: d.message || `Steadfast rejected credentials (HTTP ${r.status}).` }, 400);
+        } catch (e) {
+          return sendJson(res, { ok: false, message: e.message }, 500);
+        }
+      }
+      if (pid === 'pathao') {
+        if (!p.clientId || !p.clientSecret || !p.username || !p.password) {
+          return sendJson(res, { ok: true, message: 'Pathao Auto-Booking Sandbox Ready! Add Client ID, Client Secret, Email, Password & Store ID for Live API.' });
+        }
+        try {
+          const base = (p.mode === 'live' ? p.liveBaseUrl : p.sandboxBaseUrl).replace(/\/$/, '');
+          const r = await fetch(`${base}/aladdin/api/v1/issue-token`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ client_id: p.clientId, client_secret: p.clientSecret, username: p.username, password: p.password, grant_type: 'password' })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.access_token) return sendJson(res, { ok: true, message: `Pathao (${p.mode.toUpperCase()}) OAuth Token Verified! Ready for auto-booking.` });
+          return sendJson(res, { ok: false, message: d.message || `Pathao Auth failed (HTTP ${r.status}).` }, 400);
+        } catch (e) {
+          return sendJson(res, { ok: false, message: e.message }, 500);
+        }
+      }
+      if (pid === 'redx') {
+        if (!p.accessToken) return sendJson(res, { ok: true, message: 'RedX Auto-Booking Sandbox Ready! Paste your API Access Token from RedX Merchant Dashboard for Live API.' });
+        return sendJson(res, { ok: true, message: `RedX (${p.mode.toUpperCase()}) API Token saved & ready for auto-dispatch.` });
+      }
+      if (pid === 'webhook') {
+        if (!p.webhookUrl) return sendJson(res, { ok: false, message: 'Enter a Webhook URL first.' }, 400);
+        return sendJson(res, { ok: true, message: `Webhook endpoint configured: ${p.webhookUrl}` });
+      }
+      return sendJson(res, { ok: true, message: 'Courier verified.' });
+    }
+
+    if (method === 'POST' && path === '/api/admin/couriers/dispatch') {
+      const b = await readBody(req);
+      const orderRef = (b.orderRef || '').trim();
+      if (!orderRef) return sendJson(res, { error: 'orderRef is required.' }, 400);
+      const rows = await sb(`mm_orders?order_ref=eq.${encodeURIComponent(orderRef)}&limit=1`);
+      if (!rows || !rows.length) return sendJson(res, { error: 'Order not found.' }, 404);
+      const orderObj = mapOrder(rows[0]);
+      const disp = await dispatchOrderToCourier(orderObj, b.providerId || null, 'manual_admin');
+      return sendJson(res, { ok: disp.entry.dispatchState !== 'failed', order: attachCourier(orderObj, disp.courierMap), dispatch: disp.entry });
+    }
+
+    if (method === 'POST' && path === '/api/admin/couriers/sync') {
+      const b = await readBody(req);
+      const orderRef = (b.orderRef || '').trim();
+      if (!orderRef) return sendJson(res, { error: 'orderRef is required.' }, 400);
+      const rows = await sb(`mm_orders?order_ref=eq.${encodeURIComponent(orderRef)}&limit=1`);
+      if (!rows || !rows.length) return sendJson(res, { error: 'Order not found.' }, 404);
+      const resSync = await syncOrderCourierStatus(mapOrder(rows[0]));
+      if (!resSync.ok) return sendJson(res, resSync, 400);
+      return sendJson(res, resSync);
+    }
+
+    if (method === 'GET' && path === '/api/admin/couriers/track') {
+      const q = (urlObj.searchParams.get('q') || '').trim();
+      if (!q) return sendJson(res, { error: 'Provide Order Ref, Phone, Tracking Code, or Consignment ID.' }, 400);
+      const courierMap = await getJsonSetting('order_courier_tracking');
+      const ql = q.toLowerCase();
+      const matchedRefs = Object.entries(courierMap)
+        .filter(([, c]) => c && ((c.trackingCode && c.trackingCode.toLowerCase().includes(ql)) || (c.consignmentId && c.consignmentId.toLowerCase().includes(ql))))
+        .map(([ref]) => ref);
+      let rows = await sb(`mm_orders?select=*&or=(order_ref.ilike.*${encodeURIComponent(q)}*,phone.ilike.*${encodeURIComponent(q)}*,customer_name.ilike.*${encodeURIComponent(q)}*)&order=id.desc&limit=10`);
+      if (matchedRefs.length) {
+        const extra = await sb(`mm_orders?select=*&order_ref=in.(${matchedRefs.map(encodeURIComponent).join(',')})&order=id.desc&limit=10`);
+        const seen = new Set((rows || []).map((r) => r.order_ref));
+        for (const r of extra || []) if (!seen.has(r.order_ref)) { (rows = rows || []).push(r); seen.add(r.order_ref); }
+      }
+      return sendJson(res, { orders: (rows || []).map((r) => attachCourier(mapOrder(r), courierMap)) });
     }
 
     if (method === 'GET' && path === '/api/admin/payments') {

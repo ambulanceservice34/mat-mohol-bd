@@ -271,13 +271,350 @@ function attach_media(array $prod, array $mediaMap): array {
     return $prod;
 }
 
+function default_courier_config(): array {
+    return [
+        'autoSendEnabled' => true,
+        'autoTrigger' => 'on_checkout',
+        'defaultProvider' => 'steadfast',
+        'providers' => [
+            'steadfast' => [
+                'name' => 'Steadfast Courier',
+                'enabled' => true,
+                'mode' => 'sandbox',
+                'baseUrl' => 'https://portal.packzy.com/api/v1',
+                'apiKey' => '',
+                'secretKey' => ''
+            ],
+            'pathao' => [
+                'name' => 'Pathao Courier',
+                'enabled' => false,
+                'mode' => 'sandbox',
+                'liveBaseUrl' => 'https://api-hermes.pathao.com',
+                'sandboxBaseUrl' => 'https://courier-api-sandbox.pathao.com',
+                'clientId' => '',
+                'clientSecret' => '',
+                'username' => '',
+                'password' => '',
+                'storeId' => ''
+            ],
+            'redx' => [
+                'name' => 'RedX Logistics',
+                'enabled' => false,
+                'mode' => 'sandbox',
+                'liveBaseUrl' => 'https://openapi.redx.com.bd/v1.0.0-beta',
+                'sandboxBaseUrl' => 'https://sandbox.redx.com.bd/v1.0.0-beta',
+                'accessToken' => '',
+                'pickupStoreId' => '',
+                'defaultAreaId' => '1'
+            ],
+            'webhook' => [
+                'name' => 'Custom Courier / Webhook',
+                'enabled' => false,
+                'mode' => 'live',
+                'webhookUrl' => '',
+                'authHeader' => ''
+            ]
+        ]
+    ];
+}
+
+function merge_courier_config(array $saved): array {
+    $def = default_courier_config();
+    $providers = [];
+    foreach ($def['providers'] as $k => $dv) {
+        $sv = (isset($saved['providers'][$k]) && is_array($saved['providers'][$k])) ? $saved['providers'][$k] : [];
+        $providers[$k] = array_merge($dv, $sv);
+    }
+    return [
+        'autoSendEnabled' => array_key_exists('autoSendEnabled', $saved) ? (bool)$saved['autoSendEnabled'] : $def['autoSendEnabled'],
+        'autoTrigger' => (string)($saved['autoTrigger'] ?? $def['autoTrigger']),
+        'defaultProvider' => (string)($saved['defaultProvider'] ?? $def['defaultProvider']),
+        'providers' => $providers
+    ];
+}
+
+function get_courier_config(): array {
+    return merge_courier_config(get_json_setting('courier_integrations_config'));
+}
+
 function attach_courier(array $order, array $courierMap): array {
     $c = $courierMap[$order['orderRef']] ?? null;
-    $order['courierName'] = is_array($c) ? (string)($c['courierName'] ?? '') : '';
-    $order['trackingCode'] = is_array($c) ? (string)($c['trackingCode'] ?? '') : '';
-    $order['courierNote'] = is_array($c) ? (string)($c['courierNote'] ?? '') : '';
-    $order['trackingUrl'] = is_array($c) ? (string)($c['trackingUrl'] ?? '') : '';
+    $is = is_array($c);
+    $order['courierProvider'] = $is ? (string)($c['courierProvider'] ?? '') : '';
+    $order['courierName'] = $is ? (string)($c['courierName'] ?? '') : '';
+    $order['consignmentId'] = $is ? (string)($c['consignmentId'] ?? '') : '';
+    $order['trackingCode'] = $is ? (string)($c['trackingCode'] ?? '') : '';
+    $order['courierNote'] = $is ? (string)($c['courierNote'] ?? '') : '';
+    $order['trackingUrl'] = $is ? (string)($c['trackingUrl'] ?? '') : '';
+    $order['courierStatus'] = $is ? (string)($c['courierStatus'] ?? '') : '';
+    $order['dispatchState'] = $is ? (string)($c['dispatchState'] ?? '') : '';
+    $order['autoDispatched'] = $is ? (bool)($c['autoDispatched'] ?? false) : false;
+    $order['dispatchedAt'] = $is ? (string)($c['dispatchedAt'] ?? '') : '';
+    $order['lastSyncedAt'] = $is ? (string)($c['lastSyncedAt'] ?? '') : '';
+    $order['dispatchError'] = $is ? (string)($c['dispatchError'] ?? '') : '';
     return $order;
+}
+
+function normalize_bd_phone(string $phone): string {
+    $d = preg_replace('/[^0-9]/', '', $phone);
+    if (strpos($d, '880') === 0 && strlen($d) >= 13) $d = '0' . substr($d, 3);
+    if (strlen($d) === 10 && strpos($d, '1') === 0) $d = '0' . $d;
+    return $d !== '' ? substr($d, 0, 11) : $phone;
+}
+
+function build_tracking_url(string $providerId, string $code): string {
+    if ($code === '') return '';
+    if ($providerId === 'steadfast') return 'https://steadfast.com.bd/t/' . rawurlencode($code);
+    if ($providerId === 'pathao') return 'https://merchant.pathao.com/tracking?consignment_id=' . rawurlencode($code);
+    if ($providerId === 'redx') return 'https://redx.com.bd/track-global-parcel/?trackingId=' . rawurlencode($code);
+    return '';
+}
+
+function http_json_req(string $url, string $method = 'GET', array $headers = [], ?array $body = null): array {
+    $ch = curl_init($url);
+    $opts = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_TIMEOUT => 20,
+        CURLOPT_HTTPHEADER => $headers
+    ];
+    if ($body !== null) {
+        $opts[CURLOPT_POSTFIELDS] = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+    curl_setopt_array($ch, $opts);
+    $raw = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    $json = $raw ? json_decode($raw, true) : null;
+    return ['status' => $code, 'ok' => ($code >= 200 && $code < 300), 'data' => is_array($json) ? $json : [], 'error' => $err];
+}
+
+function dispatch_order_to_courier(array $order, ?string $providerOverride = null, string $triggerSource = 'manual'): array {
+    $cfg = get_courier_config();
+    $providerId = ($providerOverride && $providerOverride !== '') ? $providerOverride : ($cfg['defaultProvider'] ?: 'steadfast');
+    $p = $cfg['providers'][$providerId] ?? $cfg['providers']['steadfast'];
+    $nowIso = gmdate('c');
+    $codAmount = (($order['paymentStatus'] ?? '') === 'paid') ? 0 : (int)round((float)($order['total'] ?? 0));
+    $parts = [];
+    foreach (($order['items'] ?? []) as $i) {
+        $parts[] = ($i['name'] ?? 'Item') . (!empty($i['size']) ? ' (' . $i['size'] . ')' : '') . ' ×' . (int)($i['qty'] ?? 1);
+    }
+    $itemSummary = substr(implode(', ', $parts) ?: 'Mat Mohol BD Parcel', 0, 220);
+    $phone11 = normalize_bd_phone((string)($order['phone'] ?? ''));
+    $fullAddr = implode(', ', array_filter([(string)($order['address'] ?? ''), (string)($order['district'] ?? '')]));
+
+    $entry = [
+        'courierProvider' => $providerId,
+        'courierName' => (string)($p['name'] ?? $providerId),
+        'consignmentId' => '',
+        'trackingCode' => '',
+        'courierNote' => (string)(($order['notes'] ?? '') !== '' ? $order['notes'] : ($itemSummary . ' · Mat Mohol BD')),
+        'trackingUrl' => '',
+        'courierStatus' => 'in_review',
+        'dispatchState' => 'sandbox_booked',
+        'autoDispatched' => strpos($triggerSource, 'auto') === 0,
+        'triggerSource' => $triggerSource,
+        'dispatchedAt' => $nowIso,
+        'lastSyncedAt' => $nowIso,
+        'dispatchError' => '',
+        'updatedAt' => $nowIso
+    ];
+
+    try {
+        if ($providerId === 'steadfast' && ($p['mode'] ?? '') === 'live' && !empty($p['apiKey']) && !empty($p['secretKey'])) {
+            $base = rtrim((string)($p['baseUrl'] ?: 'https://portal.packzy.com/api/v1'), '/');
+            $r = http_json_req($base . '/create_order', 'POST', [
+                'Api-Key: ' . $p['apiKey'], 'Secret-Key: ' . $p['secretKey'], 'Content-Type: application/json', 'Accept: application/json'
+            ], [
+                'invoice' => $order['orderRef'],
+                'recipient_name' => $order['customerName'],
+                'recipient_phone' => $phone11,
+                'recipient_address' => $fullAddr,
+                'cod_amount' => $codAmount,
+                'note' => $entry['courierNote']
+            ]);
+            $d = $r['data'];
+            if ($r['ok'] && (($d['status'] ?? 0) === 200 || !empty($d['consignment']))) {
+                $c = is_array($d['consignment'] ?? null) ? $d['consignment'] : $d;
+                $entry['consignmentId'] = (string)($c['consignment_id'] ?? '');
+                $entry['trackingCode'] = (string)($c['tracking_code'] ?? $c['consignment_id'] ?? '');
+                $entry['courierStatus'] = (string)($c['status'] ?? 'in_review');
+                $entry['trackingUrl'] = build_tracking_url('steadfast', $entry['trackingCode']);
+                $entry['dispatchState'] = 'live_booked';
+            } else {
+                $entry['dispatchState'] = 'failed';
+                $entry['dispatchError'] = (string)($d['message'] ?? ('Steadfast HTTP ' . $r['status']));
+            }
+        } elseif ($providerId === 'pathao' && ($p['mode'] ?? '') === 'live' && !empty($p['clientId']) && !empty($p['clientSecret']) && !empty($p['username']) && !empty($p['password']) && !empty($p['storeId'])) {
+            $base = rtrim((string)($p['liveBaseUrl'] ?: 'https://api-hermes.pathao.com'), '/');
+            $tok = http_json_req($base . '/aladdin/api/v1/issue-token', 'POST', ['Content-Type: application/json', 'Accept: application/json'], [
+                'client_id' => $p['clientId'], 'client_secret' => $p['clientSecret'], 'username' => $p['username'], 'password' => $p['password'], 'grant_type' => 'password'
+            ]);
+            if (!$tok['ok'] || empty($tok['data']['access_token'])) {
+                $entry['dispatchState'] = 'failed';
+                $entry['dispatchError'] = (string)($tok['data']['message'] ?? ('Pathao Auth HTTP ' . $tok['status']));
+            } else {
+                $qtyTotal = 0;
+                foreach (($order['items'] ?? []) as $i) $qtyTotal += (int)($i['qty'] ?? 1);
+                $ord = http_json_req($base . '/aladdin/api/v1/orders', 'POST', [
+                    'Authorization: Bearer ' . $tok['data']['access_token'], 'Content-Type: application/json', 'Accept: application/json'
+                ], [
+                    'store_id' => (int)$p['storeId'],
+                    'merchant_order_id' => $order['orderRef'],
+                    'recipient_name' => $order['customerName'],
+                    'recipient_phone' => $phone11,
+                    'recipient_address' => $fullAddr,
+                    'delivery_type' => 48,
+                    'item_type' => 2,
+                    'special_instruction' => $entry['courierNote'],
+                    'item_quantity' => max(1, $qtyTotal),
+                    'item_weight' => '1.0',
+                    'item_description' => $itemSummary,
+                    'amount_to_collect' => $codAmount
+                ]);
+                $cid = $ord['data']['data']['consignment_id'] ?? '';
+                if ($ord['ok'] && $cid !== '') {
+                    $entry['consignmentId'] = (string)$cid;
+                    $entry['trackingCode'] = (string)$cid;
+                    $entry['courierStatus'] = (string)($ord['data']['data']['order_status'] ?? 'Pending');
+                    $entry['trackingUrl'] = build_tracking_url('pathao', $entry['trackingCode']);
+                    $entry['dispatchState'] = 'live_booked';
+                } else {
+                    $entry['dispatchState'] = 'failed';
+                    $entry['dispatchError'] = (string)($ord['data']['message'] ?? ('Pathao Order HTTP ' . $ord['status']));
+                }
+            }
+        } elseif ($providerId === 'redx' && ($p['mode'] ?? '') === 'live' && !empty($p['accessToken'])) {
+            $base = rtrim((string)($p['liveBaseUrl'] ?: 'https://openapi.redx.com.bd/v1.0.0-beta'), '/');
+            $payload = [
+                'customer_name' => $order['customerName'],
+                'customer_phone' => $phone11,
+                'delivery_area' => $order['district'] ?: 'Dhaka',
+                'delivery_area_id' => (int)($p['defaultAreaId'] ?: 1),
+                'customer_address' => $fullAddr,
+                'merchant_invoice_id' => $order['orderRef'],
+                'cash_collection_amount' => $codAmount,
+                'parcel_weight' => 1000,
+                'instruction' => $entry['courierNote']
+            ];
+            if (!empty($p['pickupStoreId'])) $payload['pickup_store_id'] = (int)$p['pickupStoreId'];
+            $r = http_json_req($base . '/parcel', 'POST', [
+                'API-ACCESS-TOKEN: Bearer ' . $p['accessToken'], 'Content-Type: application/json', 'Accept: application/json'
+            ], $payload);
+            if ($r['ok'] && !empty($r['data']['tracking_id'])) {
+                $entry['consignmentId'] = (string)$r['data']['tracking_id'];
+                $entry['trackingCode'] = (string)$r['data']['tracking_id'];
+                $entry['courierStatus'] = 'parcel_created';
+                $entry['trackingUrl'] = build_tracking_url('redx', $entry['trackingCode']);
+                $entry['dispatchState'] = 'live_booked';
+            } else {
+                $entry['dispatchState'] = 'failed';
+                $entry['dispatchError'] = (string)($r['data']['message'] ?? ('RedX HTTP ' . $r['status']));
+            }
+        } elseif ($providerId === 'webhook' && !empty($p['webhookUrl'])) {
+            $hdrs = ['Content-Type: application/json'];
+            if (!empty($p['authHeader'])) $hdrs[] = 'Authorization: ' . $p['authHeader'];
+            $r = http_json_req((string)$p['webhookUrl'], 'POST', $hdrs, [
+                'event' => 'order.courier_dispatch', 'store' => 'Mat Mohol BD', 'codAmount' => $codAmount, 'order' => $order
+            ]);
+            if ($r['ok']) {
+                $d = $r['data'];
+                $entry['consignmentId'] = (string)($d['consignment_id'] ?? $d['id'] ?? ('WH-' . preg_replace('/[^A-Z0-9]/i', '', (string)$order['orderRef'])));
+                $entry['trackingCode'] = (string)($d['tracking_code'] ?? $d['trackingId'] ?? $entry['consignmentId']);
+                $entry['courierStatus'] = (string)($d['status'] ?? 'dispatched');
+                $entry['trackingUrl'] = (string)($d['tracking_url'] ?? '');
+                $entry['dispatchState'] = 'live_booked';
+            } else {
+                $entry['dispatchState'] = 'failed';
+                $entry['dispatchError'] = (string)($r['data']['message'] ?? ('Webhook HTTP ' . $r['status']));
+            }
+        } else {
+            $prefix = ($providerId === 'pathao') ? 'PTH' : (($providerId === 'redx') ? 'RDX' : (($providerId === 'webhook') ? 'WHK' : 'SF'));
+            $rand = random_int(100000, 999999);
+            $entry['consignmentId'] = $prefix . $rand;
+            $entry['trackingCode'] = $prefix . '-' . str_replace('MM-', '', (string)$order['orderRef']) . substr((string)$rand, 0, 3);
+            $entry['trackingUrl'] = build_tracking_url($providerId, $entry['trackingCode']);
+            $entry['courierStatus'] = 'in_review';
+            $entry['dispatchState'] = 'sandbox_booked';
+            $entry['courierNote'] = 'Auto-queued for ' . ($p['name'] ?? $providerId) . ' (' . (($p['mode'] ?? '') === 'live' ? 'Add API Keys to send live' : 'Sandbox Test Mode') . ')';
+        }
+    } catch (Throwable $e) {
+        $entry['dispatchState'] = 'failed';
+        $entry['dispatchError'] = $e->getMessage();
+    }
+
+    $courierMap = get_json_setting('order_courier_tracking');
+    $courierMap[$order['orderRef']] = $entry;
+    set_json_setting('order_courier_tracking', $courierMap);
+    return ['entry' => $entry, 'courierMap' => $courierMap];
+}
+
+function sync_order_courier_status(array $order): array {
+    $cfg = get_courier_config();
+    $courierMap = get_json_setting('order_courier_tracking');
+    $prev = $courierMap[$order['orderRef']] ?? null;
+    if (!is_array($prev) || empty($prev['trackingCode'])) {
+        return ['ok' => false, 'error' => 'Order has no courier tracking code yet. Send it to a courier first.'];
+    }
+    $cname = strtolower((string)($prev['courierName'] ?? ''));
+    $providerId = (string)($prev['courierProvider'] ?: (strpos($cname, 'pathao') !== false ? 'pathao' : (strpos($cname, 'redx') !== false ? 'redx' : 'steadfast')));
+    $p = $cfg['providers'][$providerId] ?? [];
+    $nowIso = gmdate('c');
+    $liveStatus = (string)($prev['courierStatus'] ?: 'in_review');
+    $liveSource = 'cached';
+    $note = (string)($prev['courierNote'] ?? '');
+
+    if ($providerId === 'steadfast' && !empty($p['apiKey']) && !empty($p['secretKey'])) {
+        $base = rtrim((string)($p['baseUrl'] ?: 'https://portal.packzy.com/api/v1'), '/');
+        $r = http_json_req($base . '/status_by_trackingcode/' . rawurlencode((string)$prev['trackingCode']), 'GET', [
+            'Api-Key: ' . $p['apiKey'], 'Secret-Key: ' . $p['secretKey'], 'Accept: application/json'
+        ]);
+        if ($r['ok'] && !empty($r['data']['delivery_status'])) {
+            $liveStatus = (string)$r['data']['delivery_status'];
+            $liveSource = 'steadfast_live_api';
+        }
+    } elseif ($providerId === 'pathao' && !empty($p['clientId']) && !empty($p['clientSecret']) && !empty($p['username']) && !empty($p['password'])) {
+        $base = rtrim((string)((($p['mode'] ?? '') === 'live' ? $p['liveBaseUrl'] : $p['sandboxBaseUrl']) ?: 'https://api-hermes.pathao.com'), '/');
+        $tok = http_json_req($base . '/aladdin/api/v1/issue-token', 'POST', ['Content-Type: application/json'], [
+            'client_id' => $p['clientId'], 'client_secret' => $p['clientSecret'], 'username' => $p['username'], 'password' => $p['password'], 'grant_type' => 'password'
+        ]);
+        if (!empty($tok['data']['access_token'])) {
+            $st = http_json_req($base . '/aladdin/api/v1/orders/' . rawurlencode((string)($prev['consignmentId'] ?: $prev['trackingCode'])) . '/info', 'GET', [
+                'Authorization: Bearer ' . $tok['data']['access_token'], 'Accept: application/json'
+            ]);
+            if ($st['ok'] && !empty($st['data']['data']['order_status'])) {
+                $liveStatus = (string)$st['data']['data']['order_status'];
+                $liveSource = 'pathao_live_api';
+            }
+        }
+    } elseif ($providerId === 'redx' && !empty($p['accessToken'])) {
+        $base = rtrim((string)((($p['mode'] ?? '') === 'live' ? $p['liveBaseUrl'] : $p['sandboxBaseUrl']) ?: 'https://openapi.redx.com.bd/v1.0.0-beta'), '/');
+        $r = http_json_req($base . '/parcel/track/' . rawurlencode((string)$prev['trackingCode']), 'GET', [
+            'API-ACCESS-TOKEN: Bearer ' . $p['accessToken'], 'Accept: application/json'
+        ]);
+        if ($r['ok'] && !empty($r['data']['tracking']) && is_array($r['data']['tracking'])) {
+            $latest = end($r['data']['tracking']);
+            $liveStatus = (string)($latest['message_en'] ?? 'in_transit');
+            $note = (string)($latest['message_bn'] ?? $latest['message_en'] ?? $note);
+            $liveSource = 'redx_live_api';
+        }
+    } else {
+        $liveSource = 'sandbox_simulator';
+        $os = (string)($order['orderStatus'] ?? '');
+        $liveStatus = ($os === 'Delivered') ? 'delivered' : (($os === 'Shipped') ? 'in_transit' : 'pending_pickup');
+    }
+
+    $courierMap[$order['orderRef']] = array_merge($prev, ['courierStatus' => $liveStatus, 'courierNote' => $note, 'lastSyncedAt' => $nowIso, 'updatedAt' => $nowIso]);
+    set_json_setting('order_courier_tracking', $courierMap);
+
+    $low = strtolower($liveStatus);
+    if ($low === 'delivered' && ($order['orderStatus'] ?? '') !== 'Delivered') {
+        sb('mm_orders?order_ref=eq.' . rawurlencode((string)$order['orderRef']), 'PATCH', ['order_status' => 'Delivered', 'updated_at' => $nowIso]);
+    } elseif ((strpos($low, 'transit') !== false || strpos($low, 'picked') !== false || strpos($low, 'dispatch') !== false) && ($order['orderStatus'] ?? '') !== 'Shipped' && ($order['orderStatus'] ?? '') !== 'Delivered') {
+        sb('mm_orders?order_ref=eq.' . rawurlencode((string)$order['orderRef']), 'PATCH', ['order_status' => 'Shipped', 'updated_at' => $nowIso]);
+    }
+    return ['ok' => true, 'liveStatus' => $liveStatus, 'liveSource' => $liveSource, 'tracking' => $courierMap[$order['orderRef']]];
 }
 
 function get_auth_user(): ?array {
@@ -527,7 +864,16 @@ try {
 
         $orderObj = map_order($inserted[0]);
         $payment = initiate_payment($gw, $orderObj, $originUrl);
-        send_json(['order' => $orderObj, 'payment' => $payment], 201);
+        $courierDispatch = null;
+        try {
+            $cCfg = get_courier_config();
+            if (!empty($cCfg['autoSendEnabled']) && ($cCfg['autoTrigger'] ?? '') === 'on_checkout') {
+                $disp = dispatch_order_to_courier($orderObj, null, 'auto_checkout');
+                $orderObj = attach_courier($orderObj, $disp['courierMap']);
+                $courierDispatch = $disp['entry'];
+            }
+        } catch (Throwable $e) {}
+        send_json(['order' => $orderObj, 'payment' => $payment, 'courierDispatch' => $courierDispatch], 201);
     }
 
     if ($method === 'POST' && $path === '/api/payments/confirm') {
@@ -547,7 +893,16 @@ try {
             'notes' => $notes,
             'updated_at' => gmdate('c')
         ], 'return=representation');
-        send_json(['ok' => true, 'order' => map_order($updated[0])]);
+        $orderObj = map_order($updated[0]);
+        try {
+            $cCfg = get_courier_config();
+            $cmap = get_json_setting('order_courier_tracking');
+            if (!empty($cCfg['autoSendEnabled']) && ($cCfg['autoTrigger'] ?? '') === 'on_confirm' && empty($cmap[$orderRef]['trackingCode'])) {
+                $disp = dispatch_order_to_courier($orderObj, null, 'auto_confirm');
+                $orderObj = attach_courier($orderObj, $disp['courierMap']);
+            }
+        } catch (Throwable $e) {}
+        send_json(['ok' => true, 'order' => $orderObj]);
     }
 
     /* ---- ADMIN AUTH ---- */
@@ -789,14 +1144,25 @@ try {
         $courierMap = get_json_setting('order_courier_tracking');
         if (array_key_exists('courierName', $b) || array_key_exists('trackingCode', $b) || array_key_exists('courierNote', $b) || array_key_exists('trackingUrl', $b)) {
             $prev = is_array($courierMap[$oid] ?? null) ? $courierMap[$oid] : [];
-            $courierMap[$oid] = [
+            $tc = trim((string)($b['trackingCode'] ?? $prev['trackingCode'] ?? ''));
+            $courierMap[$oid] = array_merge($prev, [
                 'courierName' => trim((string)($b['courierName'] ?? $prev['courierName'] ?? '')),
-                'trackingCode' => trim((string)($b['trackingCode'] ?? $prev['trackingCode'] ?? '')),
+                'trackingCode' => $tc,
                 'courierNote' => trim((string)($b['courierNote'] ?? $prev['courierNote'] ?? '')),
                 'trackingUrl' => trim((string)($b['trackingUrl'] ?? $prev['trackingUrl'] ?? '')),
+                'dispatchState' => $prev['dispatchState'] ?? ($tc !== '' ? 'manual_booked' : ''),
                 'updatedAt' => gmdate('c')
-            ];
+            ]);
             set_json_setting('order_courier_tracking', $courierMap);
+        }
+        if (($b['orderStatus'] ?? '') === 'Confirmed' && empty($courierMap[$oid]['trackingCode'])) {
+            try {
+                $cCfg = get_courier_config();
+                if (!empty($cCfg['autoSendEnabled']) && ($cCfg['autoTrigger'] ?? '') === 'on_confirm') {
+                    $disp = dispatch_order_to_courier(map_order($updated[0]), null, 'auto_confirm');
+                    $courierMap = $disp['courierMap'];
+                }
+            } catch (Throwable $e) {}
         }
         send_json(['order' => attach_courier(map_order($updated[0]), $courierMap)]);
     }
@@ -805,6 +1171,129 @@ try {
         $oid = rawurldecode(substr($path, strlen('/api/admin/orders/')));
         sb('mm_orders?order_ref=eq.' . rawurlencode($oid), 'DELETE');
         send_json(['ok' => true]);
+    }
+
+    /* ---- ADMIN COURIER AUTOMATION & LIVE TRACKING ---- */
+    if ($method === 'GET' && $path === '/api/admin/couriers') {
+        $config = get_courier_config();
+        $rows = sb('mm_orders?select=*&order=id.desc') ?: [];
+        $courierMap = get_json_setting('order_courier_tracking');
+        $orders = array_map(fn($r) => attach_courier(map_order($r), $courierMap), $rows);
+        $bookedCount = 0; $autoCount = 0; $pendingDispatch = 0;
+        foreach ($orders as $o) {
+            if (!empty($o['trackingCode'])) $bookedCount++;
+            if (!empty($o['autoDispatched'])) $autoCount++;
+            if (empty($o['trackingCode']) && ($o['orderStatus'] ?? '') !== 'Cancelled' && ($o['orderStatus'] ?? '') !== 'Delivered') $pendingDispatch++;
+        }
+        send_json(['config' => $config, 'orders' => $orders, 'stats' => ['totalOrders' => count($orders), 'bookedCount' => $bookedCount, 'autoCount' => $autoCount, 'pendingDispatch' => $pendingDispatch]]);
+    }
+
+    if ($method === 'PUT' && $path === '/api/admin/couriers/config') {
+        $b = read_json_body();
+        $cur = get_courier_config();
+        $provs = $cur['providers'];
+        foreach (['steadfast', 'pathao', 'redx', 'webhook'] as $k) {
+            if (isset($b['providers'][$k]) && is_array($b['providers'][$k])) {
+                $provs[$k] = array_merge($provs[$k], $b['providers'][$k]);
+            }
+        }
+        $next = merge_courier_config([
+            'autoSendEnabled' => array_key_exists('autoSendEnabled', $b) ? (bool)$b['autoSendEnabled'] : $cur['autoSendEnabled'],
+            'autoTrigger' => (string)($b['autoTrigger'] ?? $cur['autoTrigger']),
+            'defaultProvider' => (string)($b['defaultProvider'] ?? $cur['defaultProvider']),
+            'providers' => $provs
+        ]);
+        set_json_setting('courier_integrations_config', $next);
+        send_json(['ok' => true, 'config' => $next]);
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/couriers/test') {
+        $b = read_json_body();
+        $pid = strtolower(trim((string)($b['providerId'] ?? 'steadfast')));
+        $cfg = get_courier_config();
+        $p = $cfg['providers'][$pid] ?? null;
+        if (!$p) send_json(['error' => 'Unknown courier provider.'], 404);
+        if ($pid === 'steadfast') {
+            if (empty($p['apiKey']) || empty($p['secretKey'])) {
+                send_json(['ok' => true, 'message' => 'Steadfast Auto-Booking Sandbox Ready! Paste your Api-Key & Secret-Key from portal.packzy.com and set Live mode to send real parcels.']);
+            }
+            $base = rtrim((string)($p['baseUrl'] ?: 'https://portal.packzy.com/api/v1'), '/');
+            $r = http_json_req($base . '/get_balance', 'GET', ['Api-Key: ' . $p['apiKey'], 'Secret-Key: ' . $p['secretKey'], 'Accept: application/json']);
+            if ($r['ok'] && (($r['data']['status'] ?? 0) === 200 || array_key_exists('current_balance', $r['data']))) {
+                send_json(['ok' => true, 'message' => 'Steadfast Live Connected! Current Balance: ৳' . number_format((float)($r['data']['current_balance'] ?? 0))]);
+            }
+            send_json(['ok' => false, 'message' => (string)($r['data']['message'] ?? ('Steadfast rejected credentials (HTTP ' . $r['status'] . ').'))], 400);
+        }
+        if ($pid === 'pathao') {
+            if (empty($p['clientId']) || empty($p['clientSecret']) || empty($p['username']) || empty($p['password'])) {
+                send_json(['ok' => true, 'message' => 'Pathao Auto-Booking Sandbox Ready! Add Client ID, Client Secret, Email, Password & Store ID for Live API.']);
+            }
+            $base = rtrim((string)(($p['mode'] === 'live') ? $p['liveBaseUrl'] : $p['sandboxBaseUrl']), '/');
+            $r = http_json_req($base . '/aladdin/api/v1/issue-token', 'POST', ['Content-Type: application/json'], [
+                'client_id' => $p['clientId'], 'client_secret' => $p['clientSecret'], 'username' => $p['username'], 'password' => $p['password'], 'grant_type' => 'password'
+            ]);
+            if ($r['ok'] && !empty($r['data']['access_token'])) {
+                send_json(['ok' => true, 'message' => 'Pathao (' . strtoupper((string)$p['mode']) . ') OAuth Token Verified! Ready for auto-booking.']);
+            }
+            send_json(['ok' => false, 'message' => (string)($r['data']['message'] ?? ('Pathao Auth failed (HTTP ' . $r['status'] . ').'))], 400);
+        }
+        if ($pid === 'redx') {
+            if (empty($p['accessToken'])) send_json(['ok' => true, 'message' => 'RedX Auto-Booking Sandbox Ready! Paste your API Access Token from RedX Merchant Dashboard for Live API.']);
+            send_json(['ok' => true, 'message' => 'RedX (' . strtoupper((string)$p['mode']) . ') API Token saved & ready for auto-dispatch.']);
+        }
+        if ($pid === 'webhook') {
+            if (empty($p['webhookUrl'])) send_json(['ok' => false, 'message' => 'Enter a Webhook URL first.'], 400);
+            send_json(['ok' => true, 'message' => 'Webhook endpoint configured: ' . $p['webhookUrl']]);
+        }
+        send_json(['ok' => true, 'message' => 'Courier verified.']);
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/couriers/dispatch') {
+        $b = read_json_body();
+        $orderRef = trim((string)($b['orderRef'] ?? ''));
+        if ($orderRef === '') send_json(['error' => 'orderRef is required.'], 400);
+        $rows = sb('mm_orders?order_ref=eq.' . rawurlencode($orderRef) . '&limit=1') ?: [];
+        if (empty($rows)) send_json(['error' => 'Order not found.'], 404);
+        $orderObj = map_order($rows[0]);
+        $disp = dispatch_order_to_courier($orderObj, !empty($b['providerId']) ? (string)$b['providerId'] : null, 'manual_admin');
+        send_json(['ok' => ($disp['entry']['dispatchState'] !== 'failed'), 'order' => attach_courier($orderObj, $disp['courierMap']), 'dispatch' => $disp['entry']]);
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/couriers/sync') {
+        $b = read_json_body();
+        $orderRef = trim((string)($b['orderRef'] ?? ''));
+        if ($orderRef === '') send_json(['error' => 'orderRef is required.'], 400);
+        $rows = sb('mm_orders?order_ref=eq.' . rawurlencode($orderRef) . '&limit=1') ?: [];
+        if (empty($rows)) send_json(['error' => 'Order not found.'], 404);
+        $resSync = sync_order_courier_status(map_order($rows[0]));
+        if (empty($resSync['ok'])) send_json($resSync, 400);
+        send_json($resSync);
+    }
+
+    if ($method === 'GET' && $path === '/api/admin/couriers/track') {
+        $q = trim((string)($_GET['q'] ?? ''));
+        if ($q === '') send_json(['error' => 'Provide Order Ref, Phone, Tracking Code, or Consignment ID.'], 400);
+        $courierMap = get_json_setting('order_courier_tracking');
+        $ql = strtolower($q);
+        $matchedRefs = [];
+        foreach ($courierMap as $ref => $c) {
+            if (is_array($c)) {
+                $tc = strtolower((string)($c['trackingCode'] ?? ''));
+                $ci = strtolower((string)($c['consignmentId'] ?? ''));
+                if (($tc !== '' && strpos($tc, $ql) !== false) || ($ci !== '' && strpos($ci, $ql) !== false)) $matchedRefs[] = $ref;
+            }
+        }
+        $rows = sb('mm_orders?select=*&or=(order_ref.ilike.*' . rawurlencode($q) . '*,phone.ilike.*' . rawurlencode($q) . '*,customer_name.ilike.*' . rawurlencode($q) . '*)&order=id.desc&limit=10') ?: [];
+        if (!empty($matchedRefs)) {
+            $in = implode(',', array_map('rawurlencode', $matchedRefs));
+            $extra = sb('mm_orders?select=*&order_ref=in.(' . $in . ')&order=id.desc&limit=10') ?: [];
+            $seen = [];
+            foreach ($rows as $r) $seen[$r['order_ref']] = true;
+            foreach ($extra as $r) {
+                if (empty($seen[$r['order_ref']])) { $rows[] = $r; $seen[$r['order_ref']] = true; }
+            }
+        }
+        send_json(['orders' => array_map(fn($r) => attach_courier(map_order($r), $courierMap), $rows)]);
     }
 
     if ($method === 'GET' && $path === '/api/admin/payments') {

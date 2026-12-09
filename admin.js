@@ -106,6 +106,7 @@ const AdminApp = (() => {
     try {
       if (viewName === 'dashboard') await loadDashboard();
       if (viewName === 'orders') await loadOrders();
+      if (viewName === 'couriers') await loadCouriers();
       if (viewName === 'products') await loadProducts();
       if (viewName === 'categories') await loadCategories();
       if (viewName === 'payments') await loadPayments();
@@ -330,10 +331,15 @@ const AdminApp = (() => {
           </div>
         </div>
         <div class="p-3.5 rounded-xl bg-blush/70 border border-[#ebe0e3] space-y-2.5">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-[12px] font-semibold text-burgundy">🚚 Courier Tracking Dispatch (Bangladesh)</span>
-            <button type="button" onclick="AdminApp.sendTrackingWhatsApp('${o.orderRef}')" class="px-3 py-1 rounded-full bg-[#25D366] hover:bg-[#1fb857] text-white text-[11px] font-semibold transition">📲 Send Tracking on WhatsApp</button>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="AdminApp.dispatchOrderCourier('${o.orderRef}', null, true)" class="px-3 py-1 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[11px] font-semibold transition">🚀 Auto-Send to Courier API</button>
+              ${o.trackingCode ? `<button type="button" onclick="AdminApp.syncCourierStatus('${o.orderRef}', true)" class="px-3 py-1 rounded-full bg-white border border-burgundy/30 hover:bg-blush text-burgundy text-[11px] font-semibold transition">🔄 Sync Status</button>` : ''}
+              <button type="button" onclick="AdminApp.sendTrackingWhatsApp('${o.orderRef}')" class="px-3 py-1 rounded-full bg-[#25D366] hover:bg-[#1fb857] text-white text-[11px] font-semibold transition">📲 WhatsApp</button>
+            </div>
           </div>
+          ${o.dispatchState ? `<div class="text-[11px] flex flex-wrap items-center gap-2 text-rose"><span>Booking: <strong class="text-burgundy uppercase">${o.dispatchState.replace('_', ' ')}</strong></span>${o.courierStatus ? `<span>· Live Status: <strong class="text-forest uppercase">${o.courierStatus}</strong></span>` : ''}${o.dispatchError ? `<span class="text-red-700">· Error: ${o.dispatchError}</span>` : ''}</div>` : ''}
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label class="block text-[11px] font-semibold mb-1">Courier Partner</label>
@@ -407,6 +413,354 @@ const AdminApp = (() => {
     toast(`Order ${orderRef} deleted`);
     closeModal('order-detail-modal');
     await loadOrders();
+  }
+
+  /* ---------------- 2B. Live Courier & Auto-Booking Console ---------------- */
+  async function loadCouriers() {
+    const data = await api('/api/admin/couriers');
+    state.courierConfig = data.config;
+    state.orders = data.orders || [];
+    const cfg = data.config;
+    const st = data.stats || { totalOrders: 0, bookedCount: 0, autoCount: 0, pendingDispatch: 0 };
+
+    const pill = document.getElementById('courier-auto-pill');
+    const sbBadge = document.getElementById('sidebar-courier-badge');
+    if (pill) {
+      if (cfg.autoSendEnabled) {
+        pill.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[12px] font-semibold';
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Auto-Send to Courier: ON (${(cfg.providers[cfg.defaultProvider]?.name || cfg.defaultProvider)})</span>`;
+      } else {
+        pill.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[12px] font-semibold';
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Auto-Send to Courier: OFF (Manual Only)</span>`;
+      }
+    }
+    if (sbBadge) {
+      sbBadge.textContent = cfg.autoSendEnabled ? 'AUTO' : 'OFF';
+      sbBadge.className = cfg.autoSendEnabled
+        ? 'text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.5 rounded-full'
+        : 'text-[10px] font-semibold bg-white/10 text-white/60 px-1.5 py-0.5 rounded-full';
+    }
+
+    const chk = document.getElementById('cr-auto-enabled');
+    const selProv = document.getElementById('cr-default-provider');
+    const selTrig = document.getElementById('cr-auto-trigger');
+    if (chk) chk.checked = Boolean(cfg.autoSendEnabled);
+    if (selProv) selProv.value = cfg.defaultProvider || 'steadfast';
+    if (selTrig) selTrig.value = cfg.autoTrigger || 'on_checkout';
+
+    const strip = document.getElementById('courier-stats-strip');
+    if (strip) {
+      strip.innerHTML = `
+        <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm">
+          <p class="text-[11.5px] text-rose font-medium">Total Booked Parcels</p>
+          <p class="font-serif text-[26px] text-burgundy mt-0.5">${st.bookedCount} / ${st.totalOrders}</p>
+          <p class="text-[11px] text-forest">Tracking ID generated</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm">
+          <p class="text-[11.5px] text-rose font-medium">Auto-Dispatched Orders</p>
+          <p class="font-serif text-[26px] text-emerald-700 mt-0.5">${st.autoCount}</p>
+          <p class="text-[11px] text-rose">Sent automatically on order</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm">
+          <p class="text-[11.5px] text-rose font-medium">Pending Dispatch</p>
+          <p class="font-serif text-[26px] text-amber-700 mt-0.5">${st.pendingDispatch}</p>
+          <p class="text-[11px] text-rose">Awaiting courier booking</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm">
+          <p class="text-[11.5px] text-rose font-medium">Active Default Courier</p>
+          <p class="font-serif text-[20px] text-[#111111] mt-1 leading-tight">${cfg.providers[cfg.defaultProvider]?.name || 'Steadfast'}</p>
+          <p class="text-[11px] text-burgundy mt-0.5 uppercase font-mono">${cfg.providers[cfg.defaultProvider]?.mode || 'sandbox'} mode</p>
+        </div>
+      `;
+    }
+
+    renderCourierQueue(state.orders);
+    renderCourierProviders(cfg);
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function dispatchBadge(o) {
+    if (o.dispatchState === 'live_booked') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-100 text-emerald-800">${o.autoDispatched ? '⚡ Auto Live' : '🟢 Live API'}</span>`;
+    if (o.dispatchState === 'sandbox_booked') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-blue-100 text-blue-800">${o.autoDispatched ? '⚡ Auto Sandbox' : '🧪 Sandbox'}</span>`;
+    if (o.dispatchState === 'manual_booked') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-purple-100 text-purple-800">✍️ Manual</span>`;
+    if (o.dispatchState === 'failed') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-red-100 text-red-700">⚠ Failed</span>`;
+    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-100 text-amber-800">⏳ Not Sent</span>`;
+  }
+
+  function renderCourierQueue(orders) {
+    const tbody = document.getElementById('courier-queue-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = (orders || []).map((o) => {
+      const cod = o.paymentStatus === 'paid' ? 0 : o.total;
+      return `
+        <tr class="hover:bg-blush/35">
+          <td class="px-4 py-3 whitespace-nowrap">
+            <button onclick="AdminApp.openOrderDetail('${o.orderRef}')" class="font-mono font-semibold text-burgundy hover:underline">${o.orderRef}</button>
+            <div class="text-[11px] text-rose">${o.createdAt}</div>
+          </td>
+          <td class="px-4 py-3">
+            <div class="font-medium text-[#111111]">${o.customerName}</div>
+            <div class="text-[11.5px] text-rose">${o.phone} · ${o.district}</div>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <div class="font-semibold text-[#111111]">${cod > 0 ? `COD ${bdt(cod)}` : 'PREPAID'}</div>
+            <div class="text-[11px] text-rose">Total ${bdt(o.total)}</div>
+          </td>
+          <td class="px-4 py-3">
+            ${o.trackingCode ? `
+              <div class="font-semibold text-burgundy text-[12.5px]">${o.courierName || 'Courier'}</div>
+              <div class="font-mono text-[11.5px] text-[#333333] flex items-center gap-1.5">
+                <span>${o.trackingCode}</span>
+                ${o.trackingUrl ? `<a href="${o.trackingUrl}" target="_blank" rel="noopener" class="text-forest hover:underline">↗</a>` : ''}
+              </div>
+            ` : '<span class="text-[12px] text-rose italic">Not dispatched yet</span>'}
+          </td>
+          <td class="px-4 py-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${dispatchBadge(o)}
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium ${statusBadge(o.orderStatus)}">${o.orderStatus}</span>
+            </div>
+            ${o.courierStatus ? `<div class="text-[11px] text-forest font-mono mt-1">Status: ${o.courierStatus}</div>` : ''}
+            ${o.dispatchError ? `<div class="text-[11px] text-red-700 mt-0.5 max-w-[220px] truncate" title="${o.dispatchError}">${o.dispatchError}</div>` : ''}
+          </td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <div class="inline-flex flex-wrap justify-end gap-1.5">
+              <button onclick="AdminApp.dispatchOrderCourier('${o.orderRef}')" class="px-2.5 py-1 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[11px] font-semibold transition">${o.trackingCode ? '↻ Re-Send' : '🚀 Send Courier'}</button>
+              ${o.trackingCode ? `<button onclick="AdminApp.syncCourierStatus('${o.orderRef}')" class="px-2.5 py-1 rounded-full bg-blush hover:bg-burgundy hover:text-white text-burgundy text-[11px] font-medium transition">🔄 Sync</button>` : ''}
+              <button onclick="AdminApp.sendTrackingWhatsApp('${o.orderRef}')" class="px-2.5 py-1 rounded-full bg-[#25D366]/15 hover:bg-[#25D366] text-[#128C7E] hover:text-white text-[11px] font-semibold transition">📲 WA</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('') || '<tr><td colspan="6" class="p-8 text-center text-rose">No orders found yet.</td></tr>';
+  }
+
+  function renderCourierProviders(cfg) {
+    const grid = document.getElementById('courier-providers-grid');
+    if (!grid) return;
+    const p = cfg.providers;
+    const cards = [
+      {
+        id: 'steadfast',
+        title: 'Steadfast Courier (Packzy API)',
+        badge: 'BD #1 Popular',
+        color: '#00b795',
+        desc: 'Official Steadfast Packzy REST API v1 — Auto create_order, live tracking status & instant balance check.',
+        fields: [
+          { k: 'apiKey', label: 'Api-Key (from portal.packzy.com)', type: 'text', placeholder: 'Paste Steadfast Api-Key' },
+          { k: 'secretKey', label: 'Secret-Key', type: 'password', placeholder: 'Paste Steadfast Secret-Key' },
+          { k: 'baseUrl', label: 'API Base URL', type: 'text', placeholder: 'https://portal.packzy.com/api/v1' }
+        ]
+      },
+      {
+        id: 'pathao',
+        title: 'Pathao Courier (Merchant API)',
+        badge: 'Nationwide BD',
+        color: '#e83338',
+        desc: 'Official Pathao Aladdin v1 OAuth API — Auto parcel booking & live consignment status sync.',
+        fields: [
+          { k: 'clientId', label: 'Client ID', type: 'text', placeholder: 'Pathao Client ID' },
+          { k: 'clientSecret', label: 'Client Secret', type: 'password', placeholder: 'Pathao Client Secret' },
+          { k: 'username', label: 'Merchant Email / Username', type: 'text', placeholder: 'merchant@email.com' },
+          { k: 'password', label: 'Merchant Password', type: 'password', placeholder: 'Pathao Password' },
+          { k: 'storeId', label: 'Pickup Store ID (number)', type: 'text', placeholder: 'e.g. 123456' }
+        ]
+      },
+      {
+        id: 'redx',
+        title: 'RedX Logistics (Open API)',
+        badge: 'Fast Dhaka & BD',
+        color: '#eb2027',
+        desc: 'Official RedX Open API — Auto parcel creation with JWT API-ACCESS-TOKEN & live tracking events.',
+        fields: [
+          { k: 'accessToken', label: 'API Access Token (JWT)', type: 'password', placeholder: 'Paste RedX JWT Token' },
+          { k: 'pickupStoreId', label: 'Pickup Store ID (optional)', type: 'text', placeholder: 'e.g. 45123' },
+          { k: 'defaultAreaId', label: 'Default Delivery Area ID', type: 'text', placeholder: '1' }
+        ]
+      },
+      {
+        id: 'webhook',
+        title: 'Custom Courier / Webhook URL',
+        badge: 'Any Courier / n8n',
+        color: '#450e22',
+        desc: 'Send automatic JSON order payload on every new order to Paperfly, eCourier, Sundarban, Zapier, or Make.com.',
+        fields: [
+          { k: 'webhookUrl', label: 'POST Webhook Endpoint URL', type: 'url', placeholder: 'https://your-courier-or-webhook.com/order' },
+          { k: 'authHeader', label: 'Authorization Header (optional)', type: 'password', placeholder: 'Bearer your-token' }
+        ]
+      }
+    ];
+
+    grid.innerHTML = cards.map((card) => {
+      const data = p[card.id] || {};
+      const isDefault = cfg.defaultProvider === card.id;
+      return `
+        <div class="bg-white rounded-2xl border ${isDefault ? 'border-burgundy ring-1 ring-burgundy/20' : 'border-[#ebe4e6]'} shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-[#f0e9eb] flex items-start justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${card.color}"></span>
+                <h4 class="font-semibold text-[15px] text-[#111111]">${card.title}</h4>
+                <span class="text-[10.5px] font-mono px-2 py-0.5 rounded-full bg-blush text-burgundy">${card.badge}</span>
+                ${isDefault ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-burgundy text-peach">Default Auto</span>' : ''}
+              </div>
+              <p class="text-[12px] text-rose mt-1">${card.desc}</p>
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-[12px] font-medium shrink-0 cursor-pointer">
+              <input id="cp-en-${card.id}" type="checkbox" ${data.enabled ? 'checked' : ''} class="w-4 h-4 accent-burgundy" />
+              <span>Enable</span>
+            </label>
+          </div>
+          <div class="p-5 space-y-3 text-[12.5px] flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11.5px] font-semibold text-burgundy">Environment Mode</span>
+              <select id="cp-mode-${card.id}" class="h-8 px-3 rounded-lg border border-[#ddd3d6] bg-blush/50 text-[12px] font-semibold">
+                <option value="sandbox" ${data.mode === 'sandbox' ? 'selected' : ''}>🧪 Sandbox / Test Auto-Booking</option>
+                <option value="live" ${data.mode === 'live' ? 'selected' : ''}>🟢 Live Production API</option>
+              </select>
+            </div>
+            ${card.fields.map((f) => `
+              <div>
+                <label class="block text-[11px] font-semibold text-[#444] mb-1">${f.label}</label>
+                <input id="cp-${card.id}-${f.k}" type="${f.type}" value="${String(data[f.k] || '').replace(/"/g, '&quot;')}" placeholder="${f.placeholder}" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6] font-mono text-[12px]" />
+              </div>
+            `).join('')}
+          </div>
+          <div class="px-5 py-3.5 bg-blush/40 border-t border-[#f0e9eb] flex items-center justify-between gap-2">
+            <button type="button" onclick="AdminApp.testCourierProvider('${card.id}')" class="px-3.5 py-1.5 rounded-full bg-white border border-[#ddd3d6] hover:border-burgundy text-[12px] font-medium transition">⚡ Test Connection</button>
+            <button type="button" onclick="AdminApp.saveCourierProvider('${card.id}')" class="px-5 py-1.5 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[12px] font-semibold transition">Save ${card.id.toUpperCase()} API</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function saveCourierRules(e) {
+    e.preventDefault();
+    try {
+      await api('/api/admin/couriers/config', {
+        method: 'PUT',
+        body: JSON.stringify({
+          autoSendEnabled: document.getElementById('cr-auto-enabled').checked,
+          defaultProvider: document.getElementById('cr-default-provider').value,
+          autoTrigger: document.getElementById('cr-auto-trigger').value
+        })
+      });
+      toast('Courier Auto-Dispatch rules saved!');
+      await loadCouriers();
+    } catch (err) { toast(err.message, true); }
+  }
+
+  async function saveCourierProvider(providerId) {
+    const fieldMap = {
+      steadfast: ['apiKey', 'secretKey', 'baseUrl'],
+      pathao: ['clientId', 'clientSecret', 'username', 'password', 'storeId'],
+      redx: ['accessToken', 'pickupStoreId', 'defaultAreaId'],
+      webhook: ['webhookUrl', 'authHeader']
+    };
+    const payload = {
+      enabled: document.getElementById(`cp-en-${providerId}`)?.checked || false,
+      mode: document.getElementById(`cp-mode-${providerId}`)?.value || 'sandbox'
+    };
+    for (const k of fieldMap[providerId] || []) {
+      payload[k] = (document.getElementById(`cp-${providerId}-${k}`)?.value || '').trim();
+    }
+    try {
+      await api('/api/admin/couriers/config', {
+        method: 'PUT',
+        body: JSON.stringify({ providers: { [providerId]: payload } })
+      });
+      toast(`${providerId.toUpperCase()} Courier API configuration saved!`);
+      await loadCouriers();
+    } catch (err) { toast(err.message, true); }
+  }
+
+  async function testCourierProvider(providerId) {
+    try {
+      await saveCourierProvider(providerId);
+      const res = await api('/api/admin/couriers/test', { method: 'POST', body: JSON.stringify({ providerId }) });
+      toast(res.message || 'Courier API verified!');
+    } catch (err) { toast(err.message, true); }
+  }
+
+  async function dispatchOrderCourier(orderRef, providerId = null, reopenDetail = false) {
+    try {
+      const res = await api('/api/admin/couriers/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({ orderRef, providerId })
+      });
+      const d = res.dispatch || {};
+      if (res.ok) {
+        toast(`Order ${orderRef} booked with ${d.courierName}! Tracking: ${d.trackingCode}`);
+      } else {
+        toast(`Dispatch failed: ${d.dispatchError || 'Check API keys'}`, true);
+      }
+      if (state.view === 'couriers') await loadCouriers();
+      else await loadOrders();
+      if (reopenDetail) await openOrderDetail(orderRef);
+    } catch (err) { toast(err.message, true); }
+  }
+
+  async function syncCourierStatus(orderRef, reopenDetail = false) {
+    try {
+      const res = await api('/api/admin/couriers/sync', { method: 'POST', body: JSON.stringify({ orderRef }) });
+      toast(`${orderRef} Live Status: ${String(res.liveStatus || '').toUpperCase()} (${res.liveSource})`);
+      if (state.view === 'couriers') await loadCouriers();
+      else await loadOrders();
+      if (reopenDetail) await openOrderDetail(orderRef);
+    } catch (err) { toast(err.message, true); }
+  }
+
+  async function adminTrackCourier(e) {
+    if (e) e.preventDefault();
+    const q = (document.getElementById('admin-track-query')?.value || '').trim();
+    const out = document.getElementById('admin-track-results');
+    if (!q || !out) return;
+    out.innerHTML = '<p class="text-[13px] text-rose">Searching live orders &amp; courier tracking...</p>';
+    try {
+      const data = await api(`/api/admin/couriers/track?q=${encodeURIComponent(q)}`);
+      const list = data.orders || [];
+      if (!list.length) {
+        out.innerHTML = `<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-800">No order or tracking code found for "<strong>${q}</strong>".</div>`;
+        return;
+      }
+      const steps = ['Placed', 'Confirmed', 'Packed', 'In Courier', 'Delivered'];
+      out.innerHTML = list.map((o) => {
+        const sMap = { Pending: 0, Confirmed: 1, Processing: 2, Shipped: 3, Delivered: 4 };
+        const idx = sMap[o.orderStatus] ?? 0;
+        const bar = steps.map((lbl, i) => `
+          <div class="flex-1 flex flex-col items-center text-center">
+            <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10.5px] font-bold ${i <= idx ? 'bg-forest text-white' : 'bg-[#e8dfe2] text-rose'}">${i <= idx ? '✓' : i + 1}</div>
+            <span class="text-[10px] mt-1 font-medium ${i <= idx ? 'text-burgundy' : 'text-rose'}">${lbl}</span>
+          </div>
+        `).join('');
+        return `
+          <div class="p-4 rounded-xl border border-[#e7dce0] bg-blush/40 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="font-mono font-bold text-burgundy text-[15px]">${o.orderRef}</span>
+                <span class="ml-2 text-[13px] font-medium text-[#111111]">${o.customerName} (${o.phone})</span>
+                <span class="ml-2">${dispatchBadge(o)}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="AdminApp.dispatchOrderCourier('${o.orderRef}')" class="px-3 py-1 rounded-full bg-burgundy text-peach text-[11.5px] font-semibold">🚀 Send Courier</button>
+                ${o.trackingCode ? `<button onclick="AdminApp.syncCourierStatus('${o.orderRef}')" class="px-3 py-1 rounded-full bg-white border border-burgundy/30 text-burgundy text-[11.5px] font-semibold">🔄 Sync Live Status</button>` : ''}
+                <button onclick="AdminApp.sendTrackingWhatsApp('${o.orderRef}')" class="px-3 py-1 rounded-full bg-[#25D366] text-white text-[11.5px] font-semibold">📲 WhatsApp</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-5 gap-1 pt-1">${bar}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[12px] bg-white p-3 rounded-lg border border-[#efe7e9]">
+              <div><span class="text-rose block text-[10.5px] uppercase font-mono">Courier &amp; Tracking</span><strong class="text-burgundy">${o.courierName || 'Not Assigned'}</strong><div class="font-mono">${o.trackingCode || '—'}</div></div>
+              <div><span class="text-rose block text-[10.5px] uppercase font-mono">Live Courier Status</span><strong class="text-forest uppercase">${o.courierStatus || o.orderStatus}</strong><div class="text-[11px] text-rose">${o.courierNote || '—'}</div></div>
+              <div><span class="text-rose block text-[10.5px] uppercase font-mono">Delivery Address &amp; COD</span><strong>${o.district}</strong> · ${bdt(o.total)}<div class="text-[11px] text-rose truncate">${o.address}</div></div>
+            </div>
+            ${o.trackingUrl ? `<a href="${o.trackingUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[12px] font-semibold text-burgundy hover:underline">Open Live Tracking on ${o.courierName} Portal ↗</a>` : ''}
+          </div>
+        `;
+      }).join('');
+    } catch (err) {
+      out.innerHTML = `<div class="p-3 rounded-xl bg-red-50 text-red-700 text-[12.5px]">${err.message}</div>`;
+    }
   }
 
   /* ---------------- 3. Products CRUD ---------------- */
@@ -1127,6 +1481,9 @@ const AdminApp = (() => {
       e.target.value = '';
     });
 
+    document.getElementById('courier-rules-form')?.addEventListener('submit', saveCourierRules);
+    document.getElementById('admin-track-form')?.addEventListener('submit', adminTrackCourier);
+
     document.getElementById('settings-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -1171,6 +1528,12 @@ const AdminApp = (() => {
     sendTrackingWhatsApp,
     saveOrderDetails,
     deleteOrder,
+    loadCouriers,
+    saveCourierProvider,
+    testCourierProvider,
+    dispatchOrderCourier,
+    syncCourierStatus,
+    adminTrackCourier,
     editCategory,
     resetCategoryForm,
     deleteCategory,
