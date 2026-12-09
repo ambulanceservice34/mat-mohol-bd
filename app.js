@@ -2164,6 +2164,28 @@ const MMApp = (() => {
           catFilter.innerHTML = `<option value="">All Categories</option>` +
             live.categories.map((c) => `<option value="${c.name}">${c.name}</option>`).join('');
         }
+        // Dynamically update Desktop Top Nav, Mobile Drawer & Search Chips whenever Admin edits categories
+        const navCats = document.getElementById('desktop-nav-cats');
+        if (navCats) {
+          navCats.innerHTML = live.categories.map((c) => {
+            const safe = c.name.replace(/'/g, "\\'");
+            return `<button onclick="MMApp.openCatalog({title:'${safe}',category:'${safe}'})" class="hover:text-burgundy transition-colors">${c.name}</button>`;
+          }).join('');
+        }
+        const mobCats = document.getElementById('mobile-drawer-cats');
+        if (mobCats) {
+          mobCats.innerHTML = live.categories.map((c) => {
+            const safe = c.name.replace(/'/g, "\\'");
+            return `<button onclick="MMApp.closeDrawer('mobile-drawer'); MMApp.openCatalog({title:'${safe}',category:'${safe}'})" class="block w-full text-left py-2 border-b border-[#f3eeef]">${c.name}</button>`;
+          }).join('');
+        }
+        const searchCats = document.getElementById('search-quick-cats');
+        if (searchCats) {
+          searchCats.innerHTML = live.categories.map((c) => {
+            const safe = c.name.replace(/'/g, "\\'");
+            return `<button onclick="MMApp.closeSearch(); MMApp.openCatalog({title:'${safe}',category:'${safe}'})" class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">${c.name}</button>`;
+          }).join('');
+        }
       }
       if (live.paymentGateways) {
         state.paymentGateways = live.paymentGateways;

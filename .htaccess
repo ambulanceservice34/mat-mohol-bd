@@ -33,6 +33,15 @@ RewriteRule ^(category|product|shop)(/.*)?$ index.html [L,QSA]
 AddType image/svg+xml .svg .svgz
 AddType video/mp4 .mp4
 
+# Prevent Hostinger LiteSpeed/browser caching stale HTML/JS/CSS
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|htm|js|css)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+</IfModule>
+
 # Browser caching for static images, SVGs, and videos (no-cache for HTML/API)
 <IfModule mod_expires.c>
   ExpiresActive On

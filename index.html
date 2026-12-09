@@ -136,7 +136,7 @@
           <div class="lg:col-span-4 space-y-6">
             <div>
               <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-rose mb-3">Product Categories</p>
-              <div class="flex flex-wrap gap-2">
+              <div id="search-quick-cats" class="flex flex-wrap gap-2">
                 <button data-quick-filter='{"category":"Door Mat"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Door Mat</button>
                 <button data-quick-filter='{"category":"Flower Mat"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Flower Mat</button>
                 <button data-quick-filter='{"category":"Floor Mat"}' class="px-3.5 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[13px] transition">Floor Mat</button>
@@ -195,6 +195,7 @@
           </div>
         </div>
 
+        <span id="desktop-nav-cats" class="contents">
         <button data-open-catalog='{"title":"Door Mat","category":"Door Mat"}' class="hover:text-burgundy transition-colors">Door Mat</button>
         <button data-open-catalog='{"title":"Flower Mat","category":"Flower Mat"}' class="hover:text-burgundy transition-colors">Flower Mat</button>
         <button data-open-catalog='{"title":"Floor Mat","category":"Floor Mat"}' class="hover:text-burgundy transition-colors">Floor Mat</button>
@@ -203,6 +204,7 @@
         <button data-open-catalog='{"title":"Dining Table Mat Set","category":"Dining Table Mat Set"}' class="hover:text-burgundy transition-colors">Dining Table Mat Set</button>
         <button data-open-catalog='{"title":"Kitchen Mat","category":"Kitchen Mat"}' class="hover:text-burgundy transition-colors">Kitchen Mat</button>
         <button data-open-catalog='{"title":"Prayer Mat","category":"Prayer Mat"}' class="hover:text-burgundy transition-colors">Prayer Mat</button>
+        </span>
         <button data-open-catalog='{"title":"Outlet & Discounts","sale":true}' class="text-burgundy font-medium hover:underline underline-offset-4">Outlet</button>
       </div>
     </nav>
@@ -917,6 +919,7 @@
       <div class="flex-1 overflow-y-auto p-5 space-y-2.5 text-[15px]">
         <button data-open-catalog='{"title":"All Carpets & Mats"}' class="block w-full text-left py-2 border-b border-[#f3eeef] font-medium">All Products</button>
         <p class="font-mono text-[10px] uppercase tracking-[0.16em] text-rose pt-2">Product Categories</p>
+        <div id="mobile-drawer-cats">
         <button data-open-catalog='{"title":"Door Mat","category":"Door Mat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">Door Mat</button>
         <button data-open-catalog='{"title":"Flower Mat","category":"Flower Mat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">Flower Mat</button>
         <button data-open-catalog='{"title":"Floor Mat","category":"Floor Mat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">Floor Mat</button>
@@ -925,6 +928,7 @@
         <button data-open-catalog='{"title":"Dining Table Mat Set","category":"Dining Table Mat Set"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">Dining Table Mat Set</button>
         <button data-open-catalog='{"title":"Kitchen Mat","category":"Kitchen Mat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">Kitchen Mat</button>
         <button data-open-catalog='{"title":"Prayer Mat","category":"Prayer Mat"}' class="block w-full text-left py-2 border-b border-[#f3eeef]">Prayer Mat</button>
+        </div>
         <button data-open-catalog='{"title":"Outlet & Discounts","sale":true}' class="block w-full text-left py-2 text-burgundy font-semibold">Outlet — Up to 25% Off</button>
       </div>
       <div class="p-5 bg-blush text-[13px] space-y-2.5">
@@ -1221,7 +1225,7 @@
   <div id="toast-container" class="fixed bottom-20 sm:bottom-6 left-4 right-4 sm:left-6 sm:right-auto z-[60] space-y-2 pointer-events-none flex flex-col items-center sm:items-start"></div>
 
   <!-- Scripts (root-absolute so /category/* and /product/* load cleanly on refresh) -->
-  <script src="/data.js"></script>
-  <script src="/app.js"></script>
+  <script src="/data.js?v=20261209c"></script>
+  <script src="/app.js?v=20261209c"></script>
 </body>
 </html>
