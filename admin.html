@@ -83,7 +83,12 @@
         </div>
         <div>
           <label class="block text-[13px] font-semibold text-[#333333] mb-1.5">Password</label>
-          <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter admin password" class="w-full h-11 px-4 rounded-xl border border-[#ddd3d6] bg-[#faf8f8] text-[14px] focus:outline-none focus:border-burgundy focus:bg-white" />
+          <div class="relative">
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter admin password" class="w-full h-11 pl-4 pr-11 rounded-xl border border-[#ddd3d6] bg-[#faf8f8] text-[14px] focus:outline-none focus:border-burgundy focus:bg-white" />
+            <button type="button" id="toggle-login-pw" aria-label="Show or hide password" class="absolute right-3 top-1/2 -translate-y-1/2 text-rose hover:text-burgundy p-1">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
         <div id="login-error" class="hidden text-[13px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2"></div>
         <button type="submit" class="w-full h-11 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach font-mono text-[12px] uppercase tracking-[0.14em] font-semibold transition shadow">

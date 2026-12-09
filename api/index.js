@@ -608,9 +608,10 @@ module.exports = async function handler(req, res) {
     if (method === 'POST' && path === '/api/admin/login') {
       const body = await readBody(req);
       const username = (body.username || '').trim();
-      const password = body.password || '';
-      const users = await sb(`mm_users?or=(username.eq.${encodeURIComponent(username)},email.eq.${encodeURIComponent(username)})&limit=1`);
-      if (!users || !users.length || !verifyPassword(password, users[0].password_hash)) {
+      const password = String(body.password || '');
+      const users = await sb(`mm_users?or=(username.ilike.${encodeURIComponent(username)},email.ilike.${encodeURIComponent(username)})&limit=1`);
+      const pwOk = users && users.length && (verifyPassword(password, users[0].password_hash) || (password.trim() !== password && verifyPassword(password.trim(), users[0].password_hash)));
+      if (!pwOk) {
         return sendJson(res, { error: 'Invalid username or password.' }, 401);
       }
       const user = users[0];

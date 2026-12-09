@@ -818,6 +818,12 @@ const AdminApp = (() => {
 
   /* ---------------- Init Listeners ---------------- */
   function init() {
+    document.getElementById('toggle-login-pw')?.addEventListener('click', () => {
+      const inp = document.getElementById('login-password');
+      if (!inp) return;
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
     document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errBox = document.getElementById('login-error');
@@ -827,7 +833,7 @@ const AdminApp = (() => {
           method: 'POST',
           body: JSON.stringify({
             username: document.getElementById('login-username').value.trim(),
-            password: document.getElementById('login-password').value
+            password: document.getElementById('login-password').value.trim()
           })
         });
         state.token = res.token;
@@ -955,6 +961,7 @@ const AdminApp = (() => {
       } catch (err) { toast(err.message, true); }
     });
 
+    if (window.lucide) lucide.createIcons();
     checkAuth();
   }
 

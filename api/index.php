@@ -462,8 +462,9 @@ try {
         $username = trim((string)($b['username'] ?? ''));
         $password = (string)($b['password'] ?? '');
         $enc = rawurlencode($username);
-        $users = sb("mm_users?or=(username.eq.$enc,email.eq.$enc)&limit=1") ?: [];
-        if (empty($users) || !verify_password_mm($password, (string)$users[0]['password_hash'])) {
+        $users = sb("mm_users?or=(username.ilike.$enc,email.ilike.$enc)&limit=1") ?: [];
+        $pwOk = !empty($users) && (verify_password_mm($password, (string)$users[0]['password_hash']) || (trim($password) !== $password && verify_password_mm(trim($password), (string)$users[0]['password_hash'])));
+        if (!$pwOk) {
             send_json(['error' => 'Invalid username or password.'], 401);
         }
         $user = $users[0];
