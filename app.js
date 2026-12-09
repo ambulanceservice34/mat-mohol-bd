@@ -76,6 +76,12 @@ const MMApp = (() => {
 
   function getProdGallery(p) {
     if (!p) return [];
+    if (Array.isArray(p.gallery) && p.gallery.length) {
+      return p.gallery.filter((g) => g && g.src).map((g, i) => ({
+        label: g.label || ['Primary View', 'Detail / Size View', 'Backing / Close-up'][i] || `Photo ${i + 1}`,
+        src: getImg(g.src)
+      }));
+    }
     const media = (DATA.productMedia && DATA.productMedia[p.id]) || null;
     if (media && Array.isArray(media.gallery) && media.gallery.length) {
       return media.gallery.map((g) => ({ label: g.label, src: getImg(g.src) }));
@@ -968,7 +974,6 @@ const MMApp = (() => {
             <span class="text-[28px] sm:text-[32px] font-semibold text-burgundy">${formatMoney(size.price)}</span>
             ${p.compareAt ? `<span class="text-[16px] text-[#999999] line-through">${formatMoney(p.compareAt)}</span>` : ''}
             ${p.discountLabel ? `<span class="text-[12px] font-semibold bg-peach text-burgundy px-2.5 py-0.5 rounded">${p.discountLabel}</span>` : ''}
-            <span class="ml-auto text-[12.5px] text-forest font-medium">${lineTotal >= freeMin ? '✓ Free Dhaka Delivery' : `${formatMoney(dhakaFee)} Dhaka Delivery`}</span>
           </div>
 
           <!-- Size Selector -->
@@ -1185,8 +1190,7 @@ const MMApp = (() => {
 
           <div class="flex items-baseline gap-3 mb-5">
             <span class="text-[24px] font-semibold text-burgundy">${formatMoney(size.price)}</span>
-            ${p.discountLabel ? `<span class="text-[12px] font-semibold bg-peach text-burgundy px-2 py-0.5 rounded">${p.discountLabel}</span>` : ''}
-            <span class="ml-auto text-[12px] text-forest font-medium">${size.price >= Number(state.liveSettings.free_shipping_min || 5000) ? '✓ Free Dhaka Delivery' : `${formatMoney(Number(state.liveSettings.dhaka_delivery_fee || 80))} Dhaka Delivery`}</span>
+            ${p.discountLabel ? `<span class="text-[12px] font-semibold bg-peach text-burgundy px-2.5 py-0.5 rounded">${p.discountLabel}</span>` : ''}
           </div>
 
           <div class="mb-5">
@@ -1602,44 +1606,132 @@ const MMApp = (() => {
     openModal('info-modal');
   }
 
-  function openAccountModal() {
+  function getCourierTrackUrl(courier, code, customUrl = '') {
+    if (customUrl) return customUrl;
+    const c = (courier || '').toLowerCase();
+    const id = encodeURIComponent((code || '').trim());
+    if (!id) return '';
+    if (c.includes('steadfast')) return `https://steadfast.com.bd/t/${id}`;
+    if (c.includes('pathao')) return `https://merchant.pathao.com/tracking?consignment_id=${id}`;
+    if (c.includes('redx')) return `https://redx.com.bd/track-global-parcel/?trackingId=${id}`;
+    if (c.includes('paperfly')) return `https://go.paperfly.com.bd/track?order=${id}`;
+    if (c.includes('ecourier')) return `https://ecourier.com.bd/tracking/?tracking_no=${id}`;
+    return '';
+  }
+
+  function openAccountModal(prefillQuery = '') {
     document.getElementById('info-modal-content').innerHTML = `
-      <h3 class="font-serif text-[28px] text-burgundy mb-2">Track Your Order</h3>
-      <p class="text-[13.5px] text-rose mb-4">Enter your Order Reference (e.g. <strong>MM-2041</strong>) or Phone Number to see live status from our Farmgate dispatch desk.</p>
+      <div class="flex items-center gap-2.5 mb-1.5">
+        <span class="w-9 h-9 rounded-full bg-blush text-burgundy flex items-center justify-center"><i data-lucide="truck" class="w-4 h-4"></i></span>
+        <h3 class="font-serif text-[26px] sm:text-[28px] text-burgundy leading-tight">Live Courier &amp; Order Tracking</h3>
+      </div>
+      <p class="text-[13.5px] text-rose mb-4">Enter your <strong>Order Reference</strong> (e.g. <strong>MM-2042</strong>), <strong>Phone Number</strong>, or <strong>Courier Tracking Code</strong> to view live parcel updates.</p>
       <form onsubmit="MMApp.trackOrderSubmit(event)" class="space-y-3">
-        <input id="track-query-input" required type="text" placeholder="Order Ref (MM-2041) or Phone (01712-445890)" class="w-full h-11 px-4 rounded-full bg-field text-[14px] focus:outline-none focus:ring-1 focus:ring-burgundy" />
-        <button type="submit" class="mm-pill-btn w-full bg-burgundy text-peach py-3.5">TRACK LIVE ORDER STATUS</button>
+        <input id="track-query-input" required type="text" value="${prefillQuery}" placeholder="Order Ref (MM-2042), Phone (017...), or Tracking ID" class="w-full h-11 px-4 rounded-full bg-field text-[14px] focus:outline-none focus:ring-1 focus:ring-burgundy" />
+        <button type="submit" class="mm-pill-btn w-full bg-burgundy text-peach py-3.5">TRACK LIVE PARCEL STATUS</button>
       </form>
-      <div id="track-order-results" class="mt-4 space-y-2.5 text-[13px]"></div>
+      <div id="track-order-results" class="mt-5 space-y-3.5 text-[13px]"></div>
     `;
     openModal('info-modal');
+    if (window.lucide) lucide.createIcons();
+    if (prefillQuery) {
+      setTimeout(() => {
+        const fakeEv = { preventDefault() {} };
+        trackOrderSubmit(fakeEv);
+      }, 60);
+    }
   }
 
   async function trackOrderSubmit(e) {
     e.preventDefault();
     const q = document.getElementById('track-query-input').value.trim();
     const box = document.getElementById('track-order-results');
-    box.innerHTML = '<p class="text-rose">Checking live database...</p>';
+    box.innerHTML = '<p class="text-rose text-center py-4">Checking live courier &amp; dispatch status...</p>';
     try {
       const res = await fetch(`/api/orders/track?q=${encodeURIComponent(q)}`);
       const data = await res.json();
       if (!data.orders || !data.orders.length) {
-        box.innerHTML = '<div class="p-3 rounded-xl bg-blush text-rose">No orders found matching that reference or phone. Try <strong>MM-2041</strong>.</div>';
+        box.innerHTML = '<div class="p-4 rounded-xl bg-blush text-rose text-center">No parcel or order found matching <strong>' + q.replace(/</g, '&lt;') + '</strong>. Please check your Order Ref (e.g. <strong>MM-2042</strong>), Phone, or Courier Tracking ID.</div>';
         return;
       }
-      box.innerHTML = data.orders.map((o) => `
-        <div class="p-3.5 rounded-xl bg-blush border border-[#e6dce0] space-y-1">
-          <div class="flex items-center justify-between">
-            <strong class="font-mono text-burgundy">${o.orderRef}</strong>
-            <span class="px-2.5 py-0.5 rounded-full bg-forest text-white text-[11px] font-semibold">${o.orderStatus}</span>
+      const steps = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'];
+      const stepLabels = ['Placed', 'Confirmed', 'Packed', 'In Courier', 'Delivered'];
+      box.innerHTML = data.orders.map((o) => {
+        const isCancelled = o.orderStatus === 'Cancelled';
+        const activeIdx = isCancelled ? -1 : Math.max(0, steps.indexOf(o.orderStatus));
+        const courierName = o.courierName || '';
+        const trackingCode = o.trackingCode || '';
+        const extTrackUrl = getCourierTrackUrl(courierName, trackingCode, o.trackingUrl || '');
+        const itemsHtml = (o.items || []).map((i) => `<li class="flex justify-between gap-2 text-[12px]"><span>${i.name} <span class="text-rose">(${i.size || 'Std'} × ${i.qty || 1})</span></span><span class="font-medium">${formatMoney((i.priceBdt || 0) * (i.qty || 1))}</span></li>`).join('');
+        return `
+          <div class="p-4 rounded-2xl bg-blush/80 border border-[#e6dce0] space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="font-mono text-[15px] font-bold text-burgundy">${o.orderRef}</span>
+                <span class="text-[11.5px] text-rose ml-2">${o.createdAt ? o.createdAt.slice(0, 10) : ''}</span>
+              </div>
+              <span class="px-3 py-1 rounded-full text-[11px] font-semibold ${isCancelled ? 'bg-red-100 text-red-700' : 'bg-forest text-white'}">${o.orderStatus}</span>
+            </div>
+
+            ${!isCancelled ? `
+              <div class="grid grid-cols-5 gap-1 pt-1">
+                ${stepLabels.map((lbl, idx) => {
+                  const done = idx <= activeIdx;
+                  return `
+                    <div class="flex flex-col items-center text-center">
+                      <div class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${done ? 'bg-forest text-white' : 'bg-white border border-[#d6c9cd] text-[#999]'}">
+                        ${done ? '✓' : idx + 1}
+                      </div>
+                      <span class="text-[10px] mt-1 leading-tight ${done ? 'font-semibold text-burgundy' : 'text-[#888]'}">${lbl}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : '<p class="text-[12px] text-red-700 font-medium">This order was cancelled. Contact 01406-188995 for support.</p>'}
+
+            ${(courierName || trackingCode) ? `
+              <div class="p-3 rounded-xl bg-white border border-[#e3d7da] space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-[12px]">
+                    <span class="text-rose uppercase font-mono text-[10px] block">Courier Partner</span>
+                    <strong class="text-burgundy text-[13.5px]">🚚 ${courierName || 'Courier Assigned'}</strong>
+                  </div>
+                  ${trackingCode ? `
+                    <div class="text-right">
+                      <span class="text-rose uppercase font-mono text-[10px] block">Tracking / Consignment ID</span>
+                      <button type="button" onclick="navigator.clipboard?.writeText('${trackingCode}'); MMApp.toast('Tracking ID copied!')" class="font-mono font-bold text-[13px] text-[#111] bg-blush px-2.5 py-0.5 rounded hover:bg-burgundy hover:text-white transition" title="Click to copy">
+                        ${trackingCode} ⧉
+                      </button>
+                    </div>
+                  ` : ''}
+                </div>
+                ${o.courierNote ? `<p class="text-[12px] text-[#555] bg-blush/60 px-2.5 py-1.5 rounded-lg">📍 ${o.courierNote}</p>` : ''}
+                ${extTrackUrl ? `
+                  <a href="${extTrackUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[12px] font-semibold transition">
+                    Track Live on ${courierName || 'Courier'} Website →
+                  </a>
+                ` : ''}
+              </div>
+            ` : `
+              <div class="p-2.5 rounded-xl bg-white/80 border border-dashed border-[#d8cbd0] text-[12px] text-rose">
+                📦 Parcel is being prepared at <strong>Farmgate Dispatch Desk</strong>. Courier tracking code will appear here once handed over to rider/courier.
+              </div>
+            `}
+
+            <div class="text-[12.5px] space-y-1 border-t border-[#e8dde0] pt-2.5">
+              <p><strong>${o.customerName}</strong> · ${o.district} (${o.address})</p>
+              <p class="text-rose text-[12px]">Payment: <strong class="uppercase">${o.paymentMethod} (${o.paymentStatus})</strong> ${o.transactionId ? `· Trx: <span class="font-mono">${o.transactionId}</span>` : ''}</p>
+              ${itemsHtml ? `<ul class="pt-1.5 space-y-1 border-t border-[#efe6e8]">${itemsHtml}</ul>` : ''}
+              <div class="flex items-center justify-between pt-2 font-semibold text-burgundy text-[14px]">
+                <span>Total Payable / Paid</span>
+                <span>${formatMoney(o.total)}</span>
+              </div>
+            </div>
           </div>
-          <p><strong>${o.customerName}</strong> · ${o.district}</p>
-          <p class="text-rose text-[12px]">Payment: <strong class="uppercase">${o.paymentMethod} (${o.paymentStatus})</strong> ${o.transactionId ? `· Trx: ${o.transactionId}` : ''}</p>
-          <p class="font-semibold text-burgundy">Total: ${formatMoney(o.total)}</p>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     } catch {
-      box.innerHTML = '<div class="p-3 rounded-xl bg-blush text-rose">Order tracking requires the live server (`python server.py`).</div>';
+      box.innerHTML = '<div class="p-3 rounded-xl bg-blush text-rose">Unable to reach live tracking server right now. Please WhatsApp 01406-188995.</div>';
     }
   }
 
@@ -2037,8 +2129,10 @@ const MMApp = (() => {
       lucide.createIcons();
     }
 
-    // Handle initial URL (/ , /category/:slug , /product/:slug , /shop)
+    // Handle initial URL (/ , /category/:slug , /product/:slug , /shop , /?track=MM-xxxx)
     handleCurrentRoute();
+    const trackParam = new URLSearchParams(window.location.search).get('track');
+    if (trackParam) openAccountModal(trackParam);
 
     // Live Sync from Backend (/api/storefront)
     syncFromBackend();

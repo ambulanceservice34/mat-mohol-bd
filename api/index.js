@@ -203,69 +203,74 @@ async function ensureSeeded() {
   if (!ords || ords.length === 0) {
     await sb('mm_orders', { method: 'POST', body: SEED_ORDERS, prefer: 'resolution=ignore-duplicates' });
   }
-  // Idempotent migration to the 8 official handwritten categories & real media pack
+  // One-time migration to the 8 official handwritten categories & real media pack (never overwrites admin edits)
   try {
-    const existingProds = await sb('mm_products?select=id,category');
-    const existingProdIds = new Set((existingProds || []).map((p) => p.id));
-    const missingProds = NEW_MEDIA_PRODUCTS.filter((p) => !existingProdIds.has(p.id));
-    if (missingProds.length) {
-      await sb('mm_products', { method: 'POST', body: missingProds });
-    }
-
-    const allCats = await sb('mm_categories?select=name,sort_order');
-    const existingCatNames = new Set((allCats || []).map((c) => c.name));
-    const oldCatNames = ['Premium Carpet', 'Floral Doormat', 'Dining Runner', 'Welcome Mat', 'Lifestyle Carpet', 'Round Table Mat Set'];
-
-    // Delete any superseded old category rows individually (safe in PostgREST)
-    for (const oldName of oldCatNames) {
-      if (existingCatNames.has(oldName)) {
-        await sb(`mm_categories?name=eq.${encodeURIComponent(oldName)}`, { method: 'DELETE' });
-        existingCatNames.delete(oldName);
+    const migFlag = await sb('mm_settings?key=eq.cat_migration_v2_done&limit=1');
+    const alreadyMigrated = migFlag && migFlag[0] && migFlag[0].value === '1';
+    if (!alreadyMigrated) {
+      const existingProds = await sb('mm_products?select=id,category');
+      const existingProdIds = new Set((existingProds || []).map((p) => p.id));
+      const missingProds = NEW_MEDIA_PRODUCTS.filter((p) => !existingProdIds.has(p.id));
+      if (missingProds.length) {
+        await sb('mm_products', { method: 'POST', body: missingProds });
       }
-    }
 
-    // Insert only missing official categories so unique constraints never collide
-    const missingCats = SEED_CATEGORIES.filter((c) => !existingCatNames.has(c.name));
-    if (missingCats.length) {
-      await sb('mm_categories', { method: 'POST', body: missingCats });
-    }
+      const allCats = await sb('mm_categories?select=name,sort_order');
+      const existingCatNames = new Set((allCats || []).map((c) => c.name));
+      const oldCatNames = ['Premium Carpet', 'Floral Doormat', 'Dining Runner', 'Welcome Mat', 'Lifestyle Carpet', 'Round Table Mat Set'];
 
-    // Ensure exact sort_order 1..8 across all 8 official categories
-    for (const c of SEED_CATEGORIES) {
-      await sb(`mm_categories?name=eq.${encodeURIComponent(c.name)}`, {
-        method: 'PATCH',
-        body: { sort_order: c.sort_order, subtitle: c.subtitle, image_url: c.image_url }
+      for (const oldName of oldCatNames) {
+        if (existingCatNames.has(oldName)) {
+          await sb(`mm_categories?name=eq.${encodeURIComponent(oldName)}`, { method: 'DELETE' });
+          existingCatNames.delete(oldName);
+        }
+      }
+
+      const missingCats = SEED_CATEGORIES.filter((c) => !existingCatNames.has(c.name));
+      if (missingCats.length) {
+        await sb('mm_categories', { method: 'POST', body: missingCats });
+      }
+
+      for (const c of SEED_CATEGORIES) {
+        await sb(`mm_categories?name=eq.${encodeURIComponent(c.name)}`, {
+          method: 'PATCH',
+          body: { sort_order: c.sort_order, subtitle: c.subtitle, image_url: c.image_url }
+        });
+      }
+
+      const oldCatSet = new Set(oldCatNames);
+      const hasOldProdCat = (existingProds || []).some((p) => oldCatSet.has(p.category));
+      if (hasOldProdCat) {
+        const prodCatGroups = {
+          'Door Mat': ['mm-12', 'mm-13', 'mm-24'],
+          'Flower Mat': ['mm-05', 'mm-06', 'mm-11'],
+          'Floor Mat': ['mm-03', 'mm-14', 'mm-23'],
+          'Bed Sheet Runner': ['mm-15', 'mm-20'],
+          'Premium Carpets & Mats': ['mm-01', 'mm-02', 'mm-04', 'mm-21', 'mm-22'],
+          'Dining Table Mat Set': ['mm-10', 'mm-16', 'mm-17'],
+          'Kitchen Mat': ['mm-09', 'mm-19'],
+          'Prayer Mat': ['mm-07', 'mm-08', 'mm-18']
+        };
+        for (const [newCat, ids] of Object.entries(prodCatGroups)) {
+          await sb(`mm_products?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { category: newCat } });
+        }
+        const fallbackMap = {
+          'Premium Carpet': 'Premium Carpets & Mats',
+          'Floral Doormat': 'Flower Mat',
+          'Welcome Mat': 'Door Mat',
+          'Lifestyle Carpet': 'Floor Mat',
+          'Dining Runner': 'Dining Table Mat Set',
+          'Round Table Mat Set': 'Dining Table Mat Set'
+        };
+        for (const [oldC, newC] of Object.entries(fallbackMap)) {
+          await sb(`mm_products?category=eq.${encodeURIComponent(oldC)}`, { method: 'PATCH', body: { category: newC } });
+        }
+      }
+      await sb('mm_settings', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates',
+        body: [{ key: 'cat_migration_v2_done', value: '1' }]
       });
-    }
-
-    // Remap products whenever any product still points to an old category name
-    const oldCatSet = new Set(oldCatNames);
-    const hasOldProdCat = (existingProds || []).some((p) => oldCatSet.has(p.category));
-    if (hasOldProdCat) {
-      const prodCatGroups = {
-        'Door Mat': ['mm-12', 'mm-13', 'mm-24'],
-        'Flower Mat': ['mm-05', 'mm-06', 'mm-11'],
-        'Floor Mat': ['mm-03', 'mm-14', 'mm-23'],
-        'Bed Sheet Runner': ['mm-15', 'mm-20'],
-        'Premium Carpets & Mats': ['mm-01', 'mm-02', 'mm-04', 'mm-21', 'mm-22'],
-        'Dining Table Mat Set': ['mm-10', 'mm-16', 'mm-17'],
-        'Kitchen Mat': ['mm-09', 'mm-19'],
-        'Prayer Mat': ['mm-07', 'mm-08', 'mm-18']
-      };
-      for (const [newCat, ids] of Object.entries(prodCatGroups)) {
-        await sb(`mm_products?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { category: newCat } });
-      }
-      const fallbackMap = {
-        'Premium Carpet': 'Premium Carpets & Mats',
-        'Floral Doormat': 'Flower Mat',
-        'Welcome Mat': 'Door Mat',
-        'Lifestyle Carpet': 'Floor Mat',
-        'Dining Runner': 'Dining Table Mat Set',
-        'Round Table Mat Set': 'Dining Table Mat Set'
-      };
-      for (const [oldC, newC] of Object.entries(fallbackMap)) {
-        await sb(`mm_products?category=eq.${encodeURIComponent(oldC)}`, { method: 'PATCH', body: { category: newC } });
-      }
     }
   } catch (err) {
     console.error('Category migration note:', err && err.message);
@@ -358,6 +363,90 @@ async function getSettingsObj() {
   const out = {};
   for (const r of rows || []) out[r.key] = r.value;
   return out;
+}
+
+async function getJsonSetting(key) {
+  try {
+    const rows = await sb(`mm_settings?key=eq.${encodeURIComponent(key)}&limit=1`);
+    if (rows && rows[0] && rows[0].value) return JSON.parse(rows[0].value) || {};
+  } catch {}
+  return {};
+}
+
+async function setJsonSetting(key, obj) {
+  await sb('mm_settings', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates',
+    body: [{ key, value: JSON.stringify(obj || {}) }]
+  });
+}
+
+const DEFAULT_PRODUCT_MEDIA = {
+  'mm-01': {
+    videoUrl: 'assets/videos/carpet-maroon-demo.mp4',
+    gallery: [
+      { label: 'Living Room View', src: 'assets/products/carpet-maroon-room.jpg' },
+      { label: 'Size Chart (80×140cm)', src: 'assets/products/carpet-maroon-size.jpg' },
+      { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-maroon-backing.jpg' }
+    ]
+  },
+  'mm-21': {
+    videoUrl: 'assets/videos/carpet-navy-demo.mp4',
+    gallery: [
+      { label: 'Living Room View', src: 'assets/products/carpet-navy-room.jpg' },
+      { label: 'Full Top View', src: 'assets/products/carpet-navy-flat.jpg' },
+      { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-navy-backing.jpg' }
+    ]
+  },
+  'mm-14': {
+    videoUrl: 'assets/videos/carpet-cobalt-demo.mp4',
+    gallery: [
+      { label: 'Living Room View', src: 'assets/products/carpet-cobalt-room.jpg' },
+      { label: 'Size Chart (80×140cm)', src: 'assets/products/carpet-cobalt-size.jpg' },
+      { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-cobalt-backing.jpg' }
+    ]
+  },
+  'mm-22': {
+    videoUrl: 'assets/videos/carpet-black-demo.mp4',
+    gallery: [
+      { label: 'Living Room View', src: 'assets/products/carpet-black-room.jpg' },
+      { label: 'Size Chart (80×140cm)', src: 'assets/products/carpet-black-size.jpg' },
+      { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-black-backing.jpg' }
+    ]
+  },
+  'mm-23': {
+    videoUrl: 'assets/videos/carpet-turquoise-demo.mp4',
+    gallery: [
+      { label: 'Living Room View', src: 'assets/products/carpet-turquoise-room.jpg' },
+      { label: 'Size Chart (80×140cm)', src: 'assets/products/carpet-turquoise-size.jpg' },
+      { label: 'Anti-Slip Dot Backing', src: 'assets/products/carpet-turquoise-backing.jpg' }
+    ]
+  },
+  'mm-24': {
+    videoUrl: '',
+    gallery: [
+      { label: 'Studio Top View', src: 'assets/products/doormat-charcoal-rose.jpg' },
+      { label: 'Entryway Styling', src: 'assets/products/clean-floral-doormat-royal.jpg' }
+    ]
+  }
+};
+
+function attachMedia(prod, mediaMap) {
+  const m = (mediaMap && mediaMap[prod.id]) || DEFAULT_PRODUCT_MEDIA[prod.id];
+  if (m) {
+    if (Array.isArray(m.gallery) && m.gallery.length) prod.gallery = m.gallery;
+    if (m.videoUrl !== undefined) prod.videoUrl = m.videoUrl;
+  }
+  return prod;
+}
+
+function attachCourier(order, courierMap) {
+  const c = courierMap && courierMap[order.orderRef];
+  order.courierName = (c && c.courierName) || '';
+  order.trackingCode = (c && c.trackingCode) || '';
+  order.courierNote = (c && c.courierNote) || '';
+  order.trackingUrl = (c && c.trackingUrl) || '';
+  return order;
 }
 
 async function getAuthUser(req) {
@@ -473,10 +562,12 @@ module.exports = async function handler(req, res) {
         sb('mm_payment_gateways?select=*&enabled=eq.true&order=id.asc'),
         sb('mm_coupons?select=*&active=eq.true')
       ]);
+      let mediaMap = {};
+      try { if (settings.product_media_overrides) mediaMap = JSON.parse(settings.product_media_overrides) || {}; } catch {}
       return sendJson(res, {
         settings,
         categories: (cats || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug, subtitle: c.subtitle, imageUrl: c.image_url, sortOrder: c.sort_order })),
-        products: (prods || []).map(mapProduct),
+        products: (prods || []).map((r) => attachMedia(mapProduct(r), mediaMap)),
         paymentGateways: (gws || []).map((g) => mapGateway(g, false)),
         coupons: (cps || []).map((c) => ({ code: c.code, type: c.discount_type, amount: c.amount, minOrder: c.min_order, description: c.description }))
       });
@@ -484,9 +575,16 @@ module.exports = async function handler(req, res) {
 
     if (method === 'GET' && path === '/api/orders/track') {
       const q = (urlObj.searchParams.get('q') || urlObj.searchParams.get('ref') || '').trim();
-      if (!q) return sendJson(res, { error: 'Provide order reference or phone.' }, 400);
-      const rows = await sb(`mm_orders?select=*&or=(order_ref.ilike.${encodeURIComponent(q)},phone.ilike.*${encodeURIComponent(q)}*)&order=id.desc&limit=5`);
-      return sendJson(res, { orders: (rows || []).map(mapOrder) });
+      if (!q) return sendJson(res, { error: 'Provide order reference, phone, or tracking ID.' }, 400);
+      const courierMap = await getJsonSetting('order_courier_tracking');
+      const matchedRefs = Object.entries(courierMap)
+        .filter(([, c]) => c && c.trackingCode && c.trackingCode.toLowerCase().includes(q.toLowerCase()))
+        .map(([ref]) => ref);
+      let rows = await sb(`mm_orders?select=*&or=(order_ref.ilike.${encodeURIComponent(q)},phone.ilike.*${encodeURIComponent(q)}*)&order=id.desc&limit=5`);
+      if ((!rows || !rows.length) && matchedRefs.length) {
+        rows = await sb(`mm_orders?select=*&order_ref=in.(${matchedRefs.map(encodeURIComponent).join(',')})&order=id.desc&limit=5`);
+      }
+      return sendJson(res, { orders: (rows || []).map((r) => attachCourier(mapOrder(r), courierMap)) });
     }
 
     if (method === 'GET' && path.startsWith('/api/payments/callback/')) {
@@ -678,8 +776,11 @@ module.exports = async function handler(req, res) {
     }
 
     if (method === 'GET' && path === '/api/admin/products') {
-      const rows = await sb('mm_products?select=*&order=updated_at.desc,id.asc');
-      return sendJson(res, { products: (rows || []).map(mapProduct) });
+      const [rows, mediaMap] = await Promise.all([
+        sb('mm_products?select=*&order=updated_at.desc,id.asc'),
+        getJsonSetting('product_media_overrides')
+      ]);
+      return sendJson(res, { products: (rows || []).map((r) => attachMedia(mapProduct(r), mediaMap)) });
     }
 
     if (method === 'POST' && path === '/api/admin/products') {
@@ -711,14 +812,19 @@ module.exports = async function handler(req, res) {
           weight: b.weight || '1,500 gsm',
           material: b.material || 'Premium Velvet + Anti-Slip Base',
           origin: b.origin || 'Mat Mohol BD',
-          image_url: b.imageUrl || 'assets/products/clean-premium-carpet-crimson.jpg',
-          room_image_url: b.roomImageUrl || b.imageUrl || 'assets/products/lifestyle-carpet-blue.jpg',
+          image_url: b.imageUrl || 'assets/products/carpet-maroon-room.jpg',
+          room_image_url: b.roomImageUrl || b.imageUrl || 'assets/products/carpet-navy-room.jpg',
           sizes_json: sizes,
           stock: Number(b.stock || 50),
           status: b.status || 'published'
         }]
       });
-      return sendJson(res, { product: mapProduct(inserted[0]) }, 201);
+      const mediaMap = await getJsonSetting('product_media_overrides');
+      if (Array.isArray(b.gallery) || b.videoUrl !== undefined) {
+        mediaMap[pid] = { gallery: Array.isArray(b.gallery) ? b.gallery : [], videoUrl: b.videoUrl || '' };
+        await setJsonSetting('product_media_overrides', mediaMap);
+      }
+      return sendJson(res, { product: attachMedia(mapProduct(inserted[0]), mediaMap) }, 201);
     }
 
     if (method === 'PUT' && path.startsWith('/api/admin/products/')) {
@@ -739,6 +845,7 @@ module.exports = async function handler(req, res) {
         discount_label: b.discountLabel,
         material: b.material,
         image_url: b.imageUrl,
+        room_image_url: b.roomImageUrl,
         stock: Number(b.stock),
         status: b.status,
         updated_at: new Date().toISOString()
@@ -751,7 +858,12 @@ module.exports = async function handler(req, res) {
       }
       Object.keys(patch).forEach((k) => patch[k] === undefined && delete patch[k]);
       const updated = await sb(`mm_products?id=eq.${encodeURIComponent(pid)}`, { method: 'PATCH', prefer: 'return=representation', body: patch });
-      return sendJson(res, { product: mapProduct(updated[0]) });
+      const mediaMap = await getJsonSetting('product_media_overrides');
+      if (Array.isArray(b.gallery) || b.videoUrl !== undefined) {
+        mediaMap[pid] = { gallery: Array.isArray(b.gallery) ? b.gallery : [], videoUrl: b.videoUrl || '' };
+        await setJsonSetting('product_media_overrides', mediaMap);
+      }
+      return sendJson(res, { product: attachMedia(mapProduct(updated[0]), mediaMap) });
     }
 
     if (method === 'DELETE' && path.startsWith('/api/admin/products/')) {
@@ -776,8 +888,30 @@ module.exports = async function handler(req, res) {
       const b = await readBody(req);
       const name = (b.name || '').trim();
       if (!name) return sendJson(res, { error: 'Category name is required.' }, 400);
-      await sb('mm_categories', { method: 'POST', body: [{ name, slug: name, subtitle: b.subtitle || '', image_url: b.imageUrl || 'assets/products/clean-premium-carpet-crimson.jpg', sort_order: 99 }] });
+      await sb('mm_categories', { method: 'POST', body: [{ name, slug: name, subtitle: b.subtitle || '', image_url: b.imageUrl || 'assets/products/carpet-navy-room.jpg', sort_order: Number(b.sortOrder || 99) }] });
       return sendJson(res, { ok: true, name }, 201);
+    }
+
+    if (method === 'PUT' && path.startsWith('/api/admin/categories/')) {
+      const cid = path.split('/api/admin/categories/')[1];
+      const b = await readBody(req);
+      const name = (b.name || '').trim();
+      if (!name) return sendJson(res, { error: 'Category name is required.' }, 400);
+      const existing = await sb(`mm_categories?id=eq.${encodeURIComponent(cid)}&limit=1`);
+      if (!existing || !existing.length) return sendJson(res, { error: 'Category not found.' }, 404);
+      const oldName = existing[0].name;
+      const patch = {
+        name,
+        slug: name,
+        subtitle: b.subtitle !== undefined ? b.subtitle : existing[0].subtitle,
+        image_url: b.imageUrl !== undefined ? b.imageUrl : existing[0].image_url,
+        sort_order: b.sortOrder !== undefined ? Number(b.sortOrder) : existing[0].sort_order
+      };
+      const updated = await sb(`mm_categories?id=eq.${encodeURIComponent(cid)}`, { method: 'PATCH', prefer: 'return=representation', body: patch });
+      if (oldName && oldName !== name) {
+        await sb(`mm_products?category=eq.${encodeURIComponent(oldName)}`, { method: 'PATCH', body: { category: name } });
+      }
+      return sendJson(res, { ok: true, category: updated[0] });
     }
 
     if (method === 'DELETE' && path.startsWith('/api/admin/categories/')) {
@@ -787,8 +921,11 @@ module.exports = async function handler(req, res) {
     }
 
     if (method === 'GET' && path === '/api/admin/orders') {
-      const rows = await sb('mm_orders?select=*&order=id.desc');
-      return sendJson(res, { orders: (rows || []).map(mapOrder) });
+      const [rows, courierMap] = await Promise.all([
+        sb('mm_orders?select=*&order=id.desc'),
+        getJsonSetting('order_courier_tracking')
+      ]);
+      return sendJson(res, { orders: (rows || []).map((r) => attachCourier(mapOrder(r), courierMap)) });
     }
 
     if (method === 'PUT' && path.startsWith('/api/admin/orders/')) {
@@ -800,7 +937,18 @@ module.exports = async function handler(req, res) {
       if (b.transactionId !== undefined) patch.transaction_id = b.transactionId;
       if (b.notes !== undefined) patch.notes = b.notes;
       const updated = await sb(`mm_orders?order_ref=eq.${encodeURIComponent(oid)}`, { method: 'PATCH', prefer: 'return=representation', body: patch });
-      return sendJson(res, { order: mapOrder(updated[0]) });
+      const courierMap = await getJsonSetting('order_courier_tracking');
+      if (b.courierName !== undefined || b.trackingCode !== undefined || b.courierNote !== undefined || b.trackingUrl !== undefined) {
+        courierMap[oid] = {
+          courierName: (b.courierName ?? courierMap[oid]?.courierName ?? '').trim(),
+          trackingCode: (b.trackingCode ?? courierMap[oid]?.trackingCode ?? '').trim(),
+          courierNote: (b.courierNote ?? courierMap[oid]?.courierNote ?? '').trim(),
+          trackingUrl: (b.trackingUrl ?? courierMap[oid]?.trackingUrl ?? '').trim(),
+          updatedAt: new Date().toISOString()
+        };
+        await setJsonSetting('order_courier_tracking', courierMap);
+      }
+      return sendJson(res, { order: attachCourier(mapOrder(updated[0]), courierMap) });
     }
 
     if (method === 'DELETE' && path.startsWith('/api/admin/orders/')) {
@@ -909,6 +1057,29 @@ module.exports = async function handler(req, res) {
         }
       } catch {}
       return sendJson(res, { media });
+    }
+
+    if (method === 'POST' && path === '/api/admin/media/sign-upload') {
+      const b = await readBody(req);
+      const safe = (b.filename || `vid_${Date.now()}.mp4`).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const uniqueName = `${Date.now()}_${safe}`;
+      const signRes = await fetch(`${SUPABASE_URL}/storage/v1/object/upload/sign/mm-media/${encodeURIComponent(uniqueName)}`, {
+        method: 'POST',
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        body: JSON.stringify({})
+      });
+      const signData = await signRes.json().catch(() => ({}));
+      if (!signRes.ok || !signData.url) {
+        return sendJson(res, { error: signData.message || signData.error || 'Could not create signed upload URL.' }, 500);
+      }
+      const signedPath = signData.url.startsWith('/storage/v1/') ? signData.url : `/storage/v1${signData.url.startsWith('/') ? '' : '/'}${signData.url}`;
+      const signedUrl = signData.url.startsWith('http') ? signData.url : `${SUPABASE_URL}${signedPath}`;
+      return sendJson(res, {
+        ok: true,
+        name: uniqueName,
+        signedUrl,
+        publicUrl: `${SUPABASE_URL}/storage/v1/object/public/mm-media/${encodeURIComponent(uniqueName)}`
+      });
     }
 
     if (method === 'POST' && path === '/api/admin/media/upload') {

@@ -197,6 +197,89 @@ function get_settings_obj(): array {
     return $out;
 }
 
+function get_json_setting(string $key): array {
+    try {
+        $rows = sb('mm_settings?key=eq.' . rawurlencode($key) . '&limit=1') ?: [];
+        if (!empty($rows[0]['value'])) {
+            $dec = json_decode((string)$rows[0]['value'], true);
+            if (is_array($dec)) return $dec;
+        }
+    } catch (Throwable $e) {}
+    return [];
+}
+
+function set_json_setting(string $key, array $obj): void {
+    sb('mm_settings', 'POST', [['key' => $key, 'value' => json_encode($obj, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]], 'resolution=merge-duplicates');
+}
+
+const DEFAULT_PRODUCT_MEDIA = [
+    'mm-01' => [
+        'videoUrl' => 'assets/videos/carpet-maroon-demo.mp4',
+        'gallery' => [
+            ['label' => 'Living Room View', 'src' => 'assets/products/carpet-maroon-room.jpg'],
+            ['label' => 'Size Chart (80×140cm)', 'src' => 'assets/products/carpet-maroon-size.jpg'],
+            ['label' => 'Anti-Slip Dot Backing', 'src' => 'assets/products/carpet-maroon-backing.jpg'],
+        ],
+    ],
+    'mm-21' => [
+        'videoUrl' => 'assets/videos/carpet-navy-demo.mp4',
+        'gallery' => [
+            ['label' => 'Living Room View', 'src' => 'assets/products/carpet-navy-room.jpg'],
+            ['label' => 'Full Top View', 'src' => 'assets/products/carpet-navy-flat.jpg'],
+            ['label' => 'Anti-Slip Dot Backing', 'src' => 'assets/products/carpet-navy-backing.jpg'],
+        ],
+    ],
+    'mm-14' => [
+        'videoUrl' => 'assets/videos/carpet-cobalt-demo.mp4',
+        'gallery' => [
+            ['label' => 'Living Room View', 'src' => 'assets/products/carpet-cobalt-room.jpg'],
+            ['label' => 'Size Chart (80×140cm)', 'src' => 'assets/products/carpet-cobalt-size.jpg'],
+            ['label' => 'Anti-Slip Dot Backing', 'src' => 'assets/products/carpet-cobalt-backing.jpg'],
+        ],
+    ],
+    'mm-22' => [
+        'videoUrl' => 'assets/videos/carpet-black-demo.mp4',
+        'gallery' => [
+            ['label' => 'Living Room View', 'src' => 'assets/products/carpet-black-room.jpg'],
+            ['label' => 'Size Chart (80×140cm)', 'src' => 'assets/products/carpet-black-size.jpg'],
+            ['label' => 'Anti-Slip Dot Backing', 'src' => 'assets/products/carpet-black-backing.jpg'],
+        ],
+    ],
+    'mm-23' => [
+        'videoUrl' => 'assets/videos/carpet-turquoise-demo.mp4',
+        'gallery' => [
+            ['label' => 'Living Room View', 'src' => 'assets/products/carpet-turquoise-room.jpg'],
+            ['label' => 'Size Chart (80×140cm)', 'src' => 'assets/products/carpet-turquoise-size.jpg'],
+            ['label' => 'Anti-Slip Dot Backing', 'src' => 'assets/products/carpet-turquoise-backing.jpg'],
+        ],
+    ],
+    'mm-24' => [
+        'videoUrl' => '',
+        'gallery' => [
+            ['label' => 'Studio Top View', 'src' => 'assets/products/doormat-charcoal-rose.jpg'],
+            ['label' => 'Entryway Styling', 'src' => 'assets/products/clean-floral-doormat-royal.jpg'],
+        ],
+    ],
+];
+
+function attach_media(array $prod, array $mediaMap): array {
+    $m = $mediaMap[$prod['id']] ?? (DEFAULT_PRODUCT_MEDIA[$prod['id']] ?? null);
+    if (is_array($m)) {
+        if (!empty($m['gallery']) && is_array($m['gallery'])) $prod['gallery'] = $m['gallery'];
+        if (array_key_exists('videoUrl', $m)) $prod['videoUrl'] = (string)$m['videoUrl'];
+    }
+    return $prod;
+}
+
+function attach_courier(array $order, array $courierMap): array {
+    $c = $courierMap[$order['orderRef']] ?? null;
+    $order['courierName'] = is_array($c) ? (string)($c['courierName'] ?? '') : '';
+    $order['trackingCode'] = is_array($c) ? (string)($c['trackingCode'] ?? '') : '';
+    $order['courierNote'] = is_array($c) ? (string)($c['courierNote'] ?? '') : '';
+    $order['trackingUrl'] = is_array($c) ? (string)($c['trackingUrl'] ?? '') : '';
+    return $order;
+}
+
 function get_auth_user(): ?array {
     $auth = get_auth_header();
     if (stripos($auth, 'Bearer ') !== 0) return null;
@@ -323,10 +406,11 @@ try {
         $prods = sb('mm_products?select=*&status=eq.published&order=created_at.desc,id.asc') ?: [];
         $gws = sb('mm_payment_gateways?select=*&enabled=eq.true&order=id.asc') ?: [];
         $cps = sb('mm_coupons?select=*&active=eq.true') ?: [];
+        $mediaMap = !empty($settings['product_media_overrides']) ? (json_decode((string)$settings['product_media_overrides'], true) ?: []) : [];
         send_json([
             'settings' => $settings,
             'categories' => array_map(fn($c) => ['id' => $c['id'], 'name' => $c['name'], 'slug' => $c['slug'], 'subtitle' => $c['subtitle'], 'imageUrl' => $c['image_url'], 'sortOrder' => $c['sort_order']], $cats),
-            'products' => array_map('map_product', $prods),
+            'products' => array_map(fn($r) => attach_media(map_product($r), $mediaMap), $prods),
             'paymentGateways' => array_map(fn($g) => map_gateway($g, false), $gws),
             'coupons' => array_map(fn($c) => ['code' => $c['code'], 'type' => $c['discount_type'], 'amount' => $c['amount'], 'minOrder' => $c['min_order'], 'description' => $c['description']], $cps),
         ]);
@@ -334,10 +418,20 @@ try {
 
     if ($method === 'GET' && $path === '/api/orders/track') {
         $q = trim((string)($_GET['q'] ?? $_GET['ref'] ?? ''));
-        if ($q === '') send_json(['error' => 'Provide order reference or phone.'], 400);
+        if ($q === '') send_json(['error' => 'Provide order reference, phone, or tracking ID.'], 400);
+        $courierMap = get_json_setting('order_courier_tracking');
+        $matchedRefs = [];
+        foreach ($courierMap as $ref => $c) {
+            if (is_array($c) && !empty($c['trackingCode']) && stripos((string)$c['trackingCode'], $q) !== false) {
+                $matchedRefs[] = rawurlencode((string)$ref);
+            }
+        }
         $enc = rawurlencode($q);
         $rows = sb("mm_orders?select=*&or=(order_ref.ilike.$enc,phone.ilike.*$enc*)&order=id.desc&limit=5") ?: [];
-        send_json(['orders' => array_map('map_order', $rows)]);
+        if (empty($rows) && !empty($matchedRefs)) {
+            $rows = sb('mm_orders?select=*&order_ref=in.(' . implode(',', $matchedRefs) . ')&order=id.desc&limit=5') ?: [];
+        }
+        send_json(['orders' => array_map(fn($r) => attach_courier(map_order($r), $courierMap), $rows)]);
     }
 
     if ($method === 'GET' && strpos($path, '/api/payments/callback/') === 0) {
@@ -542,7 +636,8 @@ try {
 
     if ($method === 'GET' && $path === '/api/admin/products') {
         $rows = sb('mm_products?select=*&order=updated_at.desc,id.asc') ?: [];
-        send_json(['products' => array_map('map_product', $rows)]);
+        $mediaMap = get_json_setting('product_media_overrides');
+        send_json(['products' => array_map(fn($r) => attach_media(map_product($r), $mediaMap), $rows)]);
     }
 
     if ($method === 'POST' && $path === '/api/admin/products') {
@@ -578,7 +673,12 @@ try {
             'stock' => (int)($b['stock'] ?? 50),
             'status' => $b['status'] ?? 'published'
         ]], 'return=representation');
-        send_json(['product' => map_product($inserted[0])], 201);
+        $mediaMap = get_json_setting('product_media_overrides');
+        if (isset($b['gallery']) || array_key_exists('videoUrl', $b)) {
+            $mediaMap[$pid] = ['gallery' => is_array($b['gallery'] ?? null) ? $b['gallery'] : [], 'videoUrl' => (string)($b['videoUrl'] ?? '')];
+            set_json_setting('product_media_overrides', $mediaMap);
+        }
+        send_json(['product' => attach_media(map_product($inserted[0]), $mediaMap)], 201);
     }
 
     if ($method === 'PUT' && strpos($path, '/api/admin/products/') === 0) {
@@ -589,7 +689,7 @@ try {
             'name' => 'name', 'shortName' => 'short_name', 'badge' => 'badge', 'tabs' => 'tabs_json',
             'category' => 'category', 'style' => 'style', 'color' => 'color', 'room' => 'room',
             'washable' => 'washable', 'discountLabel' => 'discount_label', 'material' => 'material',
-            'imageUrl' => 'image_url', 'status' => 'status'
+            'imageUrl' => 'image_url', 'roomImageUrl' => 'room_image_url', 'status' => 'status'
         ];
         foreach ($fields as $inK => $dbK) {
             if (array_key_exists($inK, $b)) $patch[$dbK] = $b[$inK];
@@ -605,7 +705,12 @@ try {
             }
         }
         $updated = sb('mm_products?id=eq.' . rawurlencode($pid), 'PATCH', $patch, 'return=representation');
-        send_json(['product' => map_product($updated[0])]);
+        $mediaMap = get_json_setting('product_media_overrides');
+        if (isset($b['gallery']) || array_key_exists('videoUrl', $b)) {
+            $mediaMap[$pid] = ['gallery' => is_array($b['gallery'] ?? null) ? $b['gallery'] : [], 'videoUrl' => (string)($b['videoUrl'] ?? '')];
+            set_json_setting('product_media_overrides', $mediaMap);
+        }
+        send_json(['product' => attach_media(map_product($updated[0]), $mediaMap)]);
     }
 
     if ($method === 'DELETE' && strpos($path, '/api/admin/products/') === 0) {
@@ -633,9 +738,31 @@ try {
         if ($name === '') send_json(['error' => 'Category name is required.'], 400);
         sb('mm_categories', 'POST', [[
             'name' => $name, 'slug' => $name, 'subtitle' => $b['subtitle'] ?? '',
-            'image_url' => $b['imageUrl'] ?? 'assets/products/carpet-navy-room.jpg', 'sort_order' => 99
+            'image_url' => $b['imageUrl'] ?? 'assets/products/carpet-navy-room.jpg', 'sort_order' => (int)($b['sortOrder'] ?? 99)
         ]]);
         send_json(['ok' => true, 'name' => $name], 201);
+    }
+
+    if ($method === 'PUT' && strpos($path, '/api/admin/categories/') === 0) {
+        $cid = substr($path, strlen('/api/admin/categories/'));
+        $b = read_json_body();
+        $name = trim((string)($b['name'] ?? ''));
+        if ($name === '') send_json(['error' => 'Category name is required.'], 400);
+        $existing = sb('mm_categories?id=eq.' . rawurlencode($cid) . '&limit=1') ?: [];
+        if (empty($existing)) send_json(['error' => 'Category not found.'], 404);
+        $oldName = (string)$existing[0]['name'];
+        $patch = [
+            'name' => $name,
+            'slug' => $name,
+            'subtitle' => array_key_exists('subtitle', $b) ? (string)$b['subtitle'] : ($existing[0]['subtitle'] ?? ''),
+            'image_url' => array_key_exists('imageUrl', $b) ? (string)$b['imageUrl'] : ($existing[0]['image_url'] ?? ''),
+            'sort_order' => array_key_exists('sortOrder', $b) ? (int)$b['sortOrder'] : (int)($existing[0]['sort_order'] ?? 99)
+        ];
+        $updated = sb('mm_categories?id=eq.' . rawurlencode($cid), 'PATCH', $patch, 'return=representation');
+        if ($oldName !== '' && $oldName !== $name) {
+            sb('mm_products?category=eq.' . rawurlencode($oldName), 'PATCH', ['category' => $name]);
+        }
+        send_json(['ok' => true, 'category' => $updated[0] ?? $patch]);
     }
 
     if ($method === 'DELETE' && strpos($path, '/api/admin/categories/') === 0) {
@@ -646,7 +773,8 @@ try {
 
     if ($method === 'GET' && $path === '/api/admin/orders') {
         $rows = sb('mm_orders?select=*&order=id.desc') ?: [];
-        send_json(['orders' => array_map('map_order', $rows)]);
+        $courierMap = get_json_setting('order_courier_tracking');
+        send_json(['orders' => array_map(fn($r) => attach_courier(map_order($r), $courierMap), $rows)]);
     }
 
     if ($method === 'PUT' && strpos($path, '/api/admin/orders/') === 0) {
@@ -658,7 +786,19 @@ try {
         if (array_key_exists('transactionId', $b)) $patch['transaction_id'] = $b['transactionId'];
         if (array_key_exists('notes', $b)) $patch['notes'] = $b['notes'];
         $updated = sb('mm_orders?order_ref=eq.' . rawurlencode($oid), 'PATCH', $patch, 'return=representation');
-        send_json(['order' => map_order($updated[0])]);
+        $courierMap = get_json_setting('order_courier_tracking');
+        if (array_key_exists('courierName', $b) || array_key_exists('trackingCode', $b) || array_key_exists('courierNote', $b) || array_key_exists('trackingUrl', $b)) {
+            $prev = is_array($courierMap[$oid] ?? null) ? $courierMap[$oid] : [];
+            $courierMap[$oid] = [
+                'courierName' => trim((string)($b['courierName'] ?? $prev['courierName'] ?? '')),
+                'trackingCode' => trim((string)($b['trackingCode'] ?? $prev['trackingCode'] ?? '')),
+                'courierNote' => trim((string)($b['courierNote'] ?? $prev['courierNote'] ?? '')),
+                'trackingUrl' => trim((string)($b['trackingUrl'] ?? $prev['trackingUrl'] ?? '')),
+                'updatedAt' => gmdate('c')
+            ];
+            set_json_setting('order_courier_tracking', $courierMap);
+        }
+        send_json(['order' => attach_courier(map_order($updated[0]), $courierMap)]);
     }
 
     if ($method === 'DELETE' && strpos($path, '/api/admin/orders/') === 0) {
@@ -769,6 +909,40 @@ try {
             }
         }
         send_json(['media' => $media]);
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/media/sign-upload') {
+        $b = read_json_body();
+        $safe = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string)($b['filename'] ?? ('vid_' . time() . '.mp4')));
+        $uniqueName = round(microtime(true) * 1000) . '_' . $safe;
+        $ch = curl_init($SUPABASE_URL . '/storage/v1/object/upload/sign/mm-media/' . rawurlencode($uniqueName));
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_HTTPHEADER => ['apikey: ' . $SERVICE_KEY, 'Authorization: Bearer ' . $SERVICE_KEY, 'Content-Type: application/json', 'x-upsert: true'],
+            CURLOPT_POSTFIELDS => '{}'
+        ]);
+        $r = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $d = $r ? json_decode($r, true) : null;
+        if ($code < 200 || $code >= 300 || empty($d['url'])) {
+            send_json(['error' => ($d['message'] ?? $d['error'] ?? 'Could not create signed upload URL.')], 500);
+        }
+        $rawUrl = (string)$d['url'];
+        if (strpos($rawUrl, 'http') === 0) {
+            $signedUrl = $rawUrl;
+        } else {
+            $signedPath = (strpos($rawUrl, '/storage/v1/') === 0) ? $rawUrl : ('/storage/v1' . (strpos($rawUrl, '/') === 0 ? $rawUrl : '/' . $rawUrl));
+            $signedUrl = $SUPABASE_URL . $signedPath;
+        }
+        send_json([
+            'ok' => true,
+            'name' => $uniqueName,
+            'signedUrl' => $signedUrl,
+            'publicUrl' => $SUPABASE_URL . '/storage/v1/object/public/mm-media/' . rawurlencode($uniqueName)
+        ]);
     }
 
     if ($method === 'POST' && $path === '/api/admin/media/upload') {

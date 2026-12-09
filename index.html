@@ -97,10 +97,14 @@
         </div>
       </div>
 
-      <!-- Right: Account · Currency/Region · Cart -->
-      <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+      <!-- Right: Track Order · Account · Currency/Region · Cart -->
+      <div class="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
         <button id="mobile-search-toggle" aria-label="Search" class="md:hidden p-2 text-[#222222] hover:text-burgundy">
           <i data-lucide="search" class="w-5 h-5"></i>
+        </button>
+        <button onclick="MMApp.openAccountModal()" title="Track Courier & Order" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blush hover:bg-burgundy hover:text-peach text-[12px] font-medium text-burgundy transition-colors">
+          <i data-lucide="truck" class="w-3.5 h-3.5"></i>
+          <span>Track Order</span>
         </button>
         <button id="account-btn" aria-label="Account & Track Order" title="Account & Track Order" class="p-2 text-[#222222] hover:text-burgundy transition-colors">
           <i data-lucide="user-circle-2" class="w-[22px] h-[22px] stroke-[1.6]"></i>
@@ -928,6 +932,7 @@
         <button data-open-catalog='{"title":"Outlet & Discounts","sale":true}' class="block w-full text-left py-2 text-burgundy font-semibold">Outlet — Up to 25% Off</button>
       </div>
       <div class="p-5 bg-blush text-[13px] space-y-2.5">
+        <button onclick="MMApp.closeDrawer('mobile-drawer'); MMApp.openAccountModal()" class="flex items-center gap-2 font-semibold text-burgundy"><i data-lucide="truck" class="w-4 h-4"></i> Track Courier / Order</button>
         <button onclick="MMApp.openSizeGuide('sizes')" class="block text-burgundy underline">Rug Size Guide</button>
         <button onclick="MMApp.openCurrencyModal()" class="block text-[#444444]">Switch Currency (BDT / USD / GBP)</button>
       </div>

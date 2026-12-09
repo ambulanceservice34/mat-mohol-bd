@@ -334,7 +334,11 @@
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <form id="category-form" class="lg:col-span-4 bg-white rounded-2xl p-5 border border-[#ebe4e6] shadow-sm space-y-3.5 h-fit">
-              <h3 class="font-semibold text-[15px] text-burgundy">Add New Category</h3>
+              <div class="flex items-center justify-between">
+                <h3 id="cat-form-title" class="font-semibold text-[15px] text-burgundy">Add New Category</h3>
+                <button type="button" id="cat-cancel-edit-btn" onclick="AdminApp.resetCategoryForm()" class="hidden text-[12px] text-rose hover:text-burgundy underline">Cancel Edit</button>
+              </div>
+              <input type="hidden" id="cat-edit-id" value="" />
               <div>
                 <label class="block text-[12px] font-medium mb-1">Category Name</label>
                 <input id="cat-name-input" required type="text" placeholder="e.g. Sofa Runner" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
@@ -342,6 +346,10 @@
               <div>
                 <label class="block text-[12px] font-medium mb-1">Subtitle / Description</label>
                 <input id="cat-sub-input" type="text" placeholder="Short description..." class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Display Order (1, 2, 3...)</label>
+                <input id="cat-order-input" type="number" min="1" value="9" class="w-full h-10 px-3.5 rounded-lg border border-[#ddd3d6] text-[13.5px]" />
               </div>
               <div>
                 <label class="block text-[12px] font-medium mb-1.5">Cover Image (Upload from PC or URL)</label>
@@ -358,7 +366,7 @@
                 </div>
                 <input id="cat-img-input" type="text" value="assets/products/carpet-navy-room.jpg" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6] text-[12px] text-[#555]" placeholder="Or paste image URL..." />
               </div>
-              <button type="submit" class="w-full h-10 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-medium">Save Category</button>
+              <button type="submit" id="cat-submit-btn" class="w-full h-10 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-medium">Save Category</button>
             </form>
             <div class="lg:col-span-8 bg-white rounded-2xl border border-[#ebe4e6] shadow-sm overflow-hidden">
               <div class="overflow-x-auto">
@@ -599,23 +607,86 @@
               </select>
             </div>
           </div>
-          <div class="sm:col-span-2 p-3.5 rounded-xl bg-blush/60 border border-[#ebe0e3] space-y-2.5">
-            <label class="block text-[12px] font-semibold text-burgundy">Primary Product Image (Direct Upload from PC or Media Library)</label>
-            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-              <img id="pe-image-preview" src="assets/products/carpet-maroon-room.jpg" alt="Product preview" class="w-16 h-16 rounded-xl object-cover border border-[#dfd2d6] bg-white shrink-0 shadow-xs" />
-              <div class="flex-1 space-y-2 min-w-0">
+          <!-- 3 Product Images + 1 Demo Video Direct PC Upload Panel -->
+          <div class="sm:col-span-2 p-4 rounded-xl bg-blush/60 border border-[#ebe0e3] space-y-3.5">
+            <div class="flex items-center justify-between">
+              <label class="text-[12.5px] font-semibold text-burgundy">Product Gallery — 3 Images + 1 Demo Video (Direct PC Upload)</label>
+              <span class="text-[11px] text-rose font-mono">Shows as 4 gallery cards on product page</span>
+            </div>
+
+            <!-- Image 1 (Primary) -->
+            <div class="p-3 rounded-xl bg-white border border-[#eadfe2] flex flex-col sm:flex-row sm:items-center gap-3">
+              <img id="pe-image-preview" src="assets/products/carpet-maroon-room.jpg" alt="Image 1" class="w-16 h-16 rounded-lg object-cover border border-[#dfd2d6] bg-blush shrink-0" />
+              <div class="flex-1 space-y-1.5 min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <label class="cursor-pointer inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-burgundy hover:bg-burgundy-hover text-peach text-[12px] font-medium shadow-xs transition">
+                  <span class="text-[11.5px] font-semibold text-burgundy">Image 1 (Primary)*</span>
+                  <input id="pe-img1-label" type="text" value="Living Room View" placeholder="Label" class="h-7 px-2 rounded border border-[#e3d7da] text-[11px] w-36" />
+                  <label class="cursor-pointer inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-burgundy hover:bg-burgundy-hover text-peach text-[11.5px] font-medium transition">
                     <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                    <span id="pe-image-upload-label">Upload from PC</span>
+                    <span id="pe-image-upload-label">Upload PC</span>
                     <input id="pe-image-file" type="file" accept="image/*" class="hidden" />
                   </label>
-                  <button type="button" onclick="AdminApp.openMediaPicker('pe-image')" class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg bg-white border border-[#ddd3d6] hover:border-burgundy text-burgundy text-[12px] font-medium transition">
-                    <i data-lucide="images" class="w-3.5 h-3.5"></i>
-                    <span>Media Library</span>
-                  </button>
+                  <button type="button" onclick="AdminApp.openMediaPicker('pe-image')" class="px-2.5 h-8 rounded-lg bg-blush text-burgundy text-[11.5px] font-medium">Library</button>
                 </div>
-                <input id="pe-image" required type="text" value="assets/products/carpet-maroon-room.jpg" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6] text-[12px] text-[#444]" placeholder="Image URL (auto-filled after PC upload)" />
+                <input id="pe-image" required type="text" value="assets/products/carpet-maroon-room.jpg" class="w-full h-8 px-2.5 rounded-lg bg-[#faf8f8] border border-[#ddd3d6] text-[11.5px]" placeholder="Primary Image URL (auto-filled after upload)" />
+              </div>
+            </div>
+
+            <!-- Image 2 (Optional) -->
+            <div class="p-3 rounded-xl bg-white border border-[#eadfe2] flex flex-col sm:flex-row sm:items-center gap-3">
+              <img id="pe-image2-preview" src="assets/logo-circle.png" alt="Image 2" class="w-16 h-16 rounded-lg object-cover border border-[#dfd2d6] bg-blush shrink-0 opacity-40" />
+              <div class="flex-1 space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[11.5px] font-semibold text-[#333]">Image 2 (Optional)</span>
+                  <input id="pe-img2-label" type="text" value="Full Top / Size View" placeholder="Label" class="h-7 px-2 rounded border border-[#e3d7da] text-[11px] w-36" />
+                  <label class="cursor-pointer inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-burgundy hover:bg-burgundy-hover text-peach text-[11.5px] font-medium transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span id="pe-image2-upload-label">Upload PC</span>
+                    <input id="pe-image2-file" type="file" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" onclick="AdminApp.openMediaPicker('pe-image2')" class="px-2.5 h-8 rounded-lg bg-blush text-burgundy text-[11.5px] font-medium">Library</button>
+                  <button type="button" onclick="AdminApp.clearProductMediaSlot('pe-image2', 'pe-image2-preview')" class="text-[11px] text-rose hover:text-red-600 px-1">Clear</button>
+                </div>
+                <input id="pe-image2" type="text" class="w-full h-8 px-2.5 rounded-lg bg-[#faf8f8] border border-[#ddd3d6] text-[11.5px]" placeholder="Optional 2nd Image URL (Size Chart / Top View)" />
+              </div>
+            </div>
+
+            <!-- Image 3 (Optional) -->
+            <div class="p-3 rounded-xl bg-white border border-[#eadfe2] flex flex-col sm:flex-row sm:items-center gap-3">
+              <img id="pe-image3-preview" src="assets/logo-circle.png" alt="Image 3" class="w-16 h-16 rounded-lg object-cover border border-[#dfd2d6] bg-blush shrink-0 opacity-40" />
+              <div class="flex-1 space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[11.5px] font-semibold text-[#333]">Image 3 (Optional)</span>
+                  <input id="pe-img3-label" type="text" value="Anti-Slip Dot Backing" placeholder="Label" class="h-7 px-2 rounded border border-[#e3d7da] text-[11px] w-36" />
+                  <label class="cursor-pointer inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-burgundy hover:bg-burgundy-hover text-peach text-[11.5px] font-medium transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span id="pe-image3-upload-label">Upload PC</span>
+                    <input id="pe-image3-file" type="file" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" onclick="AdminApp.openMediaPicker('pe-image3')" class="px-2.5 h-8 rounded-lg bg-blush text-burgundy text-[11.5px] font-medium">Library</button>
+                  <button type="button" onclick="AdminApp.clearProductMediaSlot('pe-image3', 'pe-image3-preview')" class="text-[11px] text-rose hover:text-red-600 px-1">Clear</button>
+                </div>
+                <input id="pe-image3" type="text" class="w-full h-8 px-2.5 rounded-lg bg-[#faf8f8] border border-[#ddd3d6] text-[11.5px]" placeholder="Optional 3rd Image URL (Backing / Close-up)" />
+              </div>
+            </div>
+
+            <!-- Video 1 (Optional MP4/WebM) -->
+            <div class="p-3 rounded-xl bg-white border border-[#eadfe2] flex flex-col sm:flex-row sm:items-center gap-3">
+              <div class="w-24 h-16 rounded-lg bg-black/90 border border-[#dfd2d6] overflow-hidden shrink-0 flex items-center justify-center relative">
+                <video id="pe-video-preview" muted playsinline class="hidden w-full h-full object-cover"></video>
+                <span id="pe-video-placeholder" class="text-[10.5px] text-peach/80 font-mono text-center px-1">▶ No Video</span>
+              </div>
+              <div class="flex-1 space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[11.5px] font-semibold text-burgundy">▶ Product Video (MP4 / WebM)</span>
+                  <label class="cursor-pointer inline-flex items-center gap-1 px-3.5 h-8 rounded-lg bg-forest hover:bg-burgundy text-white text-[11.5px] font-medium transition">
+                    <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                    <span id="pe-video-upload-label">Upload Video from PC</span>
+                    <input id="pe-video-file" type="file" accept="video/mp4,video/webm,video/quicktime" class="hidden" />
+                  </label>
+                  <button type="button" onclick="AdminApp.clearProductVideo()" class="text-[11px] text-rose hover:text-red-600 px-1">Clear</button>
+                </div>
+                <input id="pe-video" type="text" class="w-full h-8 px-2.5 rounded-lg bg-[#faf8f8] border border-[#ddd3d6] text-[11.5px]" placeholder="Optional MP4 Video URL (auto-filled after PC video upload)" />
               </div>
             </div>
           </div>

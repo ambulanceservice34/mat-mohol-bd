@@ -233,6 +233,7 @@ const AdminApp = (() => {
         <td class="px-4 py-3 whitespace-nowrap">
           <strong class="font-mono text-burgundy">${o.orderRef}</strong>
           <div class="text-[11px] text-rose">${o.createdAt}</div>
+          ${o.courierName || o.trackingCode ? `<div class="text-[10.5px] font-medium text-forest mt-0.5">🚚 ${o.courierName || 'Courier'}${o.trackingCode ? ` · <span class="font-mono">${o.trackingCode}</span>` : ''}</div>` : ''}
         </td>
         <td class="px-4 py-3">
           <strong>${o.customerName}</strong> · <a href="tel:${o.phone}" class="text-burgundy underline">${o.phone}</a>
@@ -328,18 +329,53 @@ const AdminApp = (() => {
             <input id="od-trx" type="text" value="${o.transactionId || ''}" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6] font-mono" />
           </div>
         </div>
-        <input id="od-notes" type="text" value="${o.notes || ''}" placeholder="Courier / Admin Notes..." class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6]" />
+        <div class="p-3.5 rounded-xl bg-blush/70 border border-[#ebe0e3] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-semibold text-burgundy">🚚 Courier Tracking Dispatch (Bangladesh)</span>
+            <button type="button" onclick="AdminApp.sendTrackingWhatsApp('${o.orderRef}')" class="px-3 py-1 rounded-full bg-[#25D366] hover:bg-[#1fb857] text-white text-[11px] font-semibold transition">📲 Send Tracking on WhatsApp</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Courier Partner</label>
+              <select id="od-courier" class="w-full h-9 px-2.5 rounded-lg bg-white border border-[#ddd3d6]">
+                <option value="">— Select Courier —</option>
+                ${['Steadfast Courier', 'Pathao Courier', 'RedX', 'Paperfly', 'eCourier', 'Sundarban Courier', 'SA Paribahan', 'Mat Mohol BD Own Rider (Dhaka)'].map((c) => `<option ${o.courierName === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Consignment / Tracking ID</label>
+              <input id="od-tracking-code" type="text" value="${o.trackingCode || ''}" placeholder="e.g. SF-8492013 or PT-99201" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6] font-mono" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="od-courier-note" type="text" value="${o.courierNote || ''}" placeholder="Live parcel update (e.g. Handed to Steadfast Farmgate Hub)" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6]" />
+            <input id="od-tracking-url" type="url" value="${o.trackingUrl || ''}" placeholder="Custom tracking link (auto-filled for Steadfast/Pathao/RedX)" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6]" />
+          </div>
+        </div>
+        <input id="od-notes" type="text" value="${o.notes || ''}" placeholder="Internal Admin Notes..." class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6]" />
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
           <button type="button" onclick="window.print()" class="px-4 py-2 rounded-full bg-blush text-burgundy font-medium">🖨 Print Invoice</button>
           <div class="flex gap-2">
             <button type="button" onclick="AdminApp.deleteOrder('${o.orderRef}')" class="px-4 py-2 rounded-full text-red-700 hover:bg-red-50">Delete</button>
-            <button type="submit" class="px-6 py-2 rounded-full bg-burgundy text-peach font-medium">Save Order Changes</button>
+            <button type="submit" class="px-6 py-2 rounded-full bg-burgundy text-peach font-medium">Save Order &amp; Tracking</button>
           </div>
         </div>
       </form>
     `;
     openModal('order-detail-modal');
     if (window.lucide) lucide.createIcons();
+  }
+
+  function sendTrackingWhatsApp(orderRef) {
+    const o = state.orders.find((x) => x.orderRef === orderRef);
+    if (!o) return;
+    const courier = document.getElementById('od-courier')?.value || o.courierName || 'Mat Mohol BD Delivery';
+    const code = document.getElementById('od-tracking-code')?.value.trim() || o.trackingCode || '';
+    const note = document.getElementById('od-courier-note')?.value.trim() || o.courierNote || '';
+    const phoneDigits = String(o.phone || '').replace(/\D/g, '').replace(/^88/, '');
+    const trackLink = `${window.location.origin}/?track=${encodeURIComponent(orderRef)}`;
+    const msg = `Assalamu Alaikum ${o.customerName}!\nYour Mat Mohol BD order *${orderRef}* update:\n🚚 Courier: ${courier}${code ? `\n🔎 Tracking ID: ${code}` : ''}${note ? `\n📍 Status: ${note}` : ''}\n\nTrack live here: ${trackLink}`;
+    window.open(`https://wa.me/88${phoneDigits}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
   }
 
   async function saveOrderDetails(e, orderRef) {
@@ -351,10 +387,14 @@ const AdminApp = (() => {
           orderStatus: document.getElementById('od-status').value,
           paymentStatus: document.getElementById('od-paystatus').value,
           transactionId: document.getElementById('od-trx').value.trim(),
+          courierName: document.getElementById('od-courier')?.value || '',
+          trackingCode: document.getElementById('od-tracking-code')?.value.trim() || '',
+          courierNote: document.getElementById('od-courier-note')?.value.trim() || '',
+          trackingUrl: document.getElementById('od-tracking-url')?.value.trim() || '',
           notes: document.getElementById('od-notes').value.trim()
         })
       });
-      toast(`Order ${orderRef} updated!`);
+      toast(`Order ${orderRef} & courier tracking saved!`);
       closeModal('order-detail-modal');
       await loadOrders();
       if (state.view === 'dashboard') await loadDashboard();
@@ -442,9 +482,26 @@ const AdminApp = (() => {
     document.getElementById('pe-badge').value = p?.badge || '';
     document.getElementById('pe-stock').value = p ? p.stock : 50;
     document.getElementById('pe-status').value = p ? p.status : 'published';
-    const imgUrl = p ? p.imageUrl : 'assets/products/carpet-maroon-room.jpg';
-    document.getElementById('pe-image').value = imgUrl;
-    updateImagePreview('pe-image-preview', imgUrl);
+    const gallery = Array.isArray(p?.gallery) ? p.gallery : [];
+    const img1Url = (gallery[0]?.src) || (p ? p.imageUrl : 'assets/products/carpet-maroon-room.jpg');
+    const img2Url = (gallery[1]?.src) || (p && p.roomImageUrl && p.roomImageUrl !== img1Url ? p.roomImageUrl : '');
+    const img3Url = (gallery[2]?.src) || '';
+    const vidUrl = p?.videoUrl || '';
+
+    document.getElementById('pe-image').value = img1Url;
+    document.getElementById('pe-img1-label').value = gallery[0]?.label || 'Living Room View';
+    updateImagePreview('pe-image-preview', img1Url);
+
+    document.getElementById('pe-image2').value = img2Url;
+    document.getElementById('pe-img2-label').value = gallery[1]?.label || 'Full Top / Size View';
+    updateImagePreview('pe-image2-preview', img2Url);
+
+    document.getElementById('pe-image3').value = img3Url;
+    document.getElementById('pe-img3-label').value = gallery[2]?.label || 'Anti-Slip Dot Backing';
+    updateImagePreview('pe-image3-preview', img3Url);
+
+    document.getElementById('pe-video').value = vidUrl;
+    updateVideoPreview(vidUrl);
     document.getElementById('pe-compare').value = p?.compareAt || '';
     document.getElementById('pe-style').value = p ? p.style : 'Traditional';
     document.getElementById('pe-room').value = p ? p.room : 'Living Room';
@@ -488,6 +545,15 @@ const AdminApp = (() => {
     if (document.getElementById('pe-tab-best').checked) tabs.push('bestsellers');
     if (document.getElementById('pe-washable').checked) tabs.push('washable');
 
+    const img1 = document.getElementById('pe-image').value.trim();
+    const img2 = document.getElementById('pe-image2')?.value.trim() || '';
+    const img3 = document.getElementById('pe-image3')?.value.trim() || '';
+    const videoUrl = document.getElementById('pe-video')?.value.trim() || '';
+    const gallery = [];
+    if (img1) gallery.push({ label: document.getElementById('pe-img1-label')?.value.trim() || 'Living Room View', src: img1 });
+    if (img2) gallery.push({ label: document.getElementById('pe-img2-label')?.value.trim() || 'Full Top / Size View', src: img2 });
+    if (img3) gallery.push({ label: document.getElementById('pe-img3-label')?.value.trim() || 'Anti-Slip Dot Backing', src: img3 });
+
     const payload = {
       name: document.getElementById('pe-name').value.trim(),
       shortName: document.getElementById('pe-short').value.trim(),
@@ -495,7 +561,10 @@ const AdminApp = (() => {
       badge: document.getElementById('pe-badge').value.trim() || null,
       stock: Number(document.getElementById('pe-stock').value),
       status: document.getElementById('pe-status').value,
-      imageUrl: document.getElementById('pe-image').value.trim(),
+      imageUrl: img1,
+      roomImageUrl: img2 || img1,
+      gallery,
+      videoUrl,
       compareAt: Number(document.getElementById('pe-compare').value) || null,
       style: document.getElementById('pe-style').value.trim() || 'Traditional',
       room: document.getElementById('pe-room').value.trim() || 'Living Room',
@@ -526,7 +595,7 @@ const AdminApp = (() => {
     await loadProducts();
   }
 
-  /* ---------------- 4. Categories ---------------- */
+  /* ---------------- 4. Categories (Create + Edit + Delete) ---------------- */
   async function loadCategories() {
     const res = await api('/api/admin/categories');
     state.categories = res.categories;
@@ -534,17 +603,48 @@ const AdminApp = (() => {
       <tr class="hover:bg-blush/40">
         <td class="px-4 py-3">
           <div class="flex items-center gap-3">
-            <img src="${c.imageUrl}" class="w-10 h-10 rounded-lg object-cover bg-blush" />
-            <strong>${c.name}</strong>
+            <img src="${c.imageUrl}" class="w-10 h-10 rounded-lg object-cover bg-blush shrink-0" />
+            <div>
+              <strong>${c.name}</strong>
+              <div class="text-[11px] text-rose font-mono">Order: ${c.sortOrder ?? '—'}</div>
+            </div>
           </div>
         </td>
         <td class="px-4 py-3 text-rose">${c.subtitle || '—'}</td>
         <td class="px-4 py-3 font-semibold">${c.productCount}</td>
-        <td class="px-4 py-3 text-right">
-          <button onclick="AdminApp.deleteCategory(${c.id}, '${c.name}')" class="text-red-700 hover:underline text-[12px]">Delete</button>
+        <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
+          <button onclick="AdminApp.editCategory(${c.id})" class="px-3 py-1 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[12px] font-medium transition">Edit</button>
+          <button onclick="AdminApp.deleteCategory(${c.id}, '${c.name.replace(/'/g, "\\'")}')" class="text-red-700 hover:underline text-[12px]">Delete</button>
         </td>
       </tr>
     `).join('');
+  }
+
+  function editCategory(id) {
+    const c = state.categories.find((x) => Number(x.id) === Number(id));
+    if (!c) return;
+    document.getElementById('cat-edit-id').value = String(c.id);
+    document.getElementById('cat-name-input').value = c.name || '';
+    document.getElementById('cat-sub-input').value = c.subtitle || '';
+    document.getElementById('cat-order-input').value = c.sortOrder ?? 1;
+    document.getElementById('cat-img-input').value = c.imageUrl || '';
+    updateImagePreview('cat-img-preview', c.imageUrl || '');
+    document.getElementById('cat-form-title').textContent = `Edit Category: ${c.name}`;
+    document.getElementById('cat-submit-btn').textContent = 'Update Category';
+    document.getElementById('cat-cancel-edit-btn')?.classList.remove('hidden');
+    document.getElementById('category-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function resetCategoryForm() {
+    document.getElementById('cat-edit-id').value = '';
+    document.getElementById('category-form')?.reset();
+    const defImg = 'assets/products/carpet-navy-room.jpg';
+    document.getElementById('cat-img-input').value = defImg;
+    updateImagePreview('cat-img-preview', defImg);
+    document.getElementById('cat-order-input').value = String((state.categories.length || 8) + 1);
+    document.getElementById('cat-form-title').textContent = 'Add New Category';
+    document.getElementById('cat-submit-btn').textContent = 'Save Category';
+    document.getElementById('cat-cancel-edit-btn')?.classList.add('hidden');
   }
 
   async function deleteCategory(id, name) {
@@ -718,8 +818,77 @@ const AdminApp = (() => {
 
   function updateImagePreview(previewId, url) {
     const img = document.getElementById(previewId);
-    if (!img || !url) return;
+    if (!img) return;
+    if (!url) {
+      img.src = 'assets/logo-circle.png';
+      img.classList.add('opacity-40');
+      return;
+    }
+    img.classList.remove('opacity-40');
     img.src = url.startsWith('http') || url.startsWith('/') || url.startsWith('data:') ? url : `/${url}`;
+  }
+
+  function clearProductMediaSlot(inputId, previewId) {
+    const inp = document.getElementById(inputId);
+    if (inp) inp.value = '';
+    updateImagePreview(previewId, '');
+  }
+
+  function updateVideoPreview(url) {
+    const vid = document.getElementById('pe-video-preview');
+    const ph = document.getElementById('pe-video-placeholder');
+    if (!vid || !ph) return;
+    if (!url) {
+      vid.pause();
+      vid.removeAttribute('src');
+      vid.classList.add('hidden');
+      ph.classList.remove('hidden');
+      return;
+    }
+    vid.src = url.startsWith('http') || url.startsWith('/') ? url : `/${url}`;
+    vid.classList.remove('hidden');
+    ph.classList.add('hidden');
+  }
+
+  function clearProductVideo() {
+    const inp = document.getElementById('pe-video');
+    if (inp) inp.value = '';
+    updateVideoPreview('');
+  }
+
+  async function uploadPcVideoToField(file) {
+    if (!file) return;
+    const labelEl = document.getElementById('pe-video-upload-label');
+    const orig = labelEl ? labelEl.textContent : 'Upload Video from PC';
+    if (labelEl) labelEl.textContent = 'Preparing upload…';
+    try {
+      // Request direct signed upload URL from Supabase Storage (supports large 50MB+ HD MP4s!)
+      const signRes = await api('/api/admin/media/sign-upload', {
+        method: 'POST',
+        body: JSON.stringify({ filename: file.name, contentType: file.type || 'video/mp4' })
+      });
+      if (labelEl) labelEl.textContent = 'Uploading video…';
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', signRes.signedUrl, true);
+        xhr.setRequestHeader('Content-Type', file.type || 'video/mp4');
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && labelEl) {
+            labelEl.textContent = `Uploading ${Math.round((ev.loaded / ev.total) * 100)}%…`;
+          }
+        };
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Video upload failed (${xhr.status})`)));
+        xhr.onerror = () => reject(new Error('Network error during video upload'));
+        xhr.send(file);
+      });
+      document.getElementById('pe-video').value = signRes.publicUrl;
+      updateVideoPreview(signRes.publicUrl);
+      toast(`✓ Uploaded video ${file.name} from PC!`);
+    } catch (err) {
+      toast(err.message || 'Video upload failed', true);
+    } finally {
+      if (labelEl) labelEl.textContent = orig;
+    }
   }
 
   function prepareImageForUpload(file) {
@@ -787,8 +956,8 @@ const AdminApp = (() => {
   function pickMedia(url) {
     if (state.mediaPickerTargetInput) {
       document.getElementById(state.mediaPickerTargetInput).value = url;
-      if (state.mediaPickerTargetInput === 'pe-image') updateImagePreview('pe-image-preview', url);
-      if (state.mediaPickerTargetInput === 'cat-img-input') updateImagePreview('cat-img-preview', url);
+      const prevMap = { 'pe-image': 'pe-image-preview', 'pe-image2': 'pe-image2-preview', 'pe-image3': 'pe-image3-preview', 'cat-img-input': 'cat-img-preview' };
+      if (prevMap[state.mediaPickerTargetInput]) updateImagePreview(prevMap[state.mediaPickerTargetInput], url);
     }
     closeModal('media-picker-modal');
     toast('Image selected!');
@@ -860,17 +1029,22 @@ const AdminApp = (() => {
 
     document.getElementById('category-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const editId = document.getElementById('cat-edit-id')?.value.trim();
+      const body = {
+        name: document.getElementById('cat-name-input').value.trim(),
+        subtitle: document.getElementById('cat-sub-input').value.trim(),
+        sortOrder: Number(document.getElementById('cat-order-input')?.value || 99),
+        imageUrl: document.getElementById('cat-img-input').value.trim()
+      };
       try {
-        await api('/api/admin/categories', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: document.getElementById('cat-name-input').value.trim(),
-            subtitle: document.getElementById('cat-sub-input').value.trim(),
-            imageUrl: document.getElementById('cat-img-input').value.trim()
-          })
-        });
-        e.target.reset();
-        toast('Category created & synced to storefront!');
+        if (editId) {
+          await api(`/api/admin/categories/${encodeURIComponent(editId)}`, { method: 'PUT', body: JSON.stringify(body) });
+          toast(`Category "${body.name}" updated & synced live!`);
+        } else {
+          await api('/api/admin/categories', { method: 'POST', body: JSON.stringify(body) });
+          toast(`Category "${body.name}" created & synced live!`);
+        }
+        resetCategoryForm();
         await loadCategories();
       } catch (err) { toast(err.message, true); }
     });
@@ -903,15 +1077,31 @@ const AdminApp = (() => {
       e.target.value = '';
     });
 
-    // Direct PC image upload inside Edit/Add Product modal
-    document.getElementById('pe-image-file')?.addEventListener('change', async (e) => {
+    // Direct PC 3-image + 1-video uploads inside Edit/Add Product modal
+    [
+      ['pe-image-file', 'pe-image', 'pe-image-preview', 'pe-image-upload-label'],
+      ['pe-image2-file', 'pe-image2', 'pe-image2-preview', 'pe-image2-upload-label'],
+      ['pe-image3-file', 'pe-image3', 'pe-image3-preview', 'pe-image3-upload-label']
+    ].forEach(([fileId, inputId, prevId, lblId]) => {
+      document.getElementById(fileId)?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        await uploadPcImageToField(file, inputId, prevId, lblId);
+        e.target.value = '';
+      });
+      document.getElementById(inputId)?.addEventListener('input', (e) => {
+        updateImagePreview(prevId, e.target.value.trim());
+      });
+    });
+
+    document.getElementById('pe-video-file')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      await uploadPcImageToField(file, 'pe-image', 'pe-image-preview', 'pe-image-upload-label');
+      await uploadPcVideoToField(file);
       e.target.value = '';
     });
-    document.getElementById('pe-image')?.addEventListener('input', (e) => {
-      updateImagePreview('pe-image-preview', e.target.value.trim());
+    document.getElementById('pe-video')?.addEventListener('input', (e) => {
+      updateVideoPreview(e.target.value.trim());
     });
 
     // Direct PC image upload inside Add Category form
@@ -930,7 +1120,8 @@ const AdminApp = (() => {
       const file = e.target.files?.[0];
       if (!file) return;
       const targetId = state.mediaPickerTargetInput;
-      const previewId = targetId === 'pe-image' ? 'pe-image-preview' : (targetId === 'cat-img-input' ? 'cat-img-preview' : null);
+      const prevMap = { 'pe-image': 'pe-image-preview', 'pe-image2': 'pe-image2-preview', 'pe-image3': 'pe-image3-preview', 'cat-img-input': 'cat-img-preview' };
+      const previewId = prevMap[targetId] || null;
       const url = await uploadPcImageToField(file, targetId, previewId, 'picker-upload-label');
       if (url) closeModal('media-picker-modal');
       e.target.value = '';
@@ -977,9 +1168,14 @@ const AdminApp = (() => {
     deleteProduct,
     quickUpdateOrder,
     openOrderDetail,
+    sendTrackingWhatsApp,
     saveOrderDetails,
     deleteOrder,
+    editCategory,
+    resetCategoryForm,
     deleteCategory,
+    clearProductMediaSlot,
+    clearProductVideo,
     saveGateway,
     testGateway,
     deleteCoupon,
