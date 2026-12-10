@@ -107,6 +107,7 @@ const AdminApp = (() => {
       if (viewName === 'dashboard') await loadDashboard();
       if (viewName === 'orders') await loadOrders();
       if (viewName === 'couriers') await loadCouriers();
+      if (viewName === 'invoices') await loadInvoices();
       if (viewName === 'products') await loadProducts();
       if (viewName === 'categories') await loadCategories();
       if (viewName === 'payments') await loadPayments();
@@ -360,7 +361,10 @@ const AdminApp = (() => {
         </div>
         <input id="od-notes" type="text" value="${o.notes || ''}" placeholder="Internal Admin Notes..." class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6]" />
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <button type="button" onclick="window.print()" class="px-4 py-2 rounded-full bg-blush text-burgundy font-medium">🖨 Print Invoice</button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="AdminApp.openOrderInvoice('${o.orderRef}', 'pdf')" class="px-4 py-2 rounded-full bg-gold/25 hover:bg-gold text-wpdark font-semibold transition">⬇ Download PDF</button>
+            <button type="button" onclick="AdminApp.openOrderInvoice('${o.orderRef}', 'print')" class="px-4 py-2 rounded-full bg-blush hover:bg-burgundy hover:text-white text-burgundy font-medium transition">🖨 Print A4 Invoice</button>
+          </div>
           <div class="flex gap-2">
             <button type="button" onclick="AdminApp.deleteOrder('${o.orderRef}')" class="px-4 py-2 rounded-full text-red-700 hover:bg-red-50">Delete</button>
             <button type="submit" class="px-6 py-2 rounded-full bg-burgundy text-peach font-medium">Save Order &amp; Tracking</button>
@@ -518,10 +522,10 @@ const AdminApp = (() => {
           <td class="px-4 py-3">
             <div class="flex flex-wrap items-center gap-1.5">
               ${dispatchBadge(o)}
-              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium ${statusBadge(o.orderStatus)}">${o.orderStatus}</span>
+              ${statusBadge(o.orderStatus)}
             </div>
             ${o.courierStatus ? `<div class="text-[11px] text-forest font-mono mt-1">Status: ${o.courierStatus}</div>` : ''}
-            ${o.dispatchError ? `<div class="text-[11px] text-red-700 mt-0.5 max-w-[220px] truncate" title="${o.dispatchError}">${o.dispatchError}</div>` : ''}
+            ${o.dispatchError ? `<div class="text-[11px] text-red-700 mt-1 max-w-[270px] leading-snug">${o.dispatchError}</div>` : ''}
           </td>
           <td class="px-4 py-3 text-right whitespace-nowrap">
             <div class="inline-flex flex-wrap justify-end gap-1.5">
@@ -760,6 +764,636 @@ const AdminApp = (() => {
       }).join('');
     } catch (err) {
       out.innerHTML = `<div class="p-3 rounded-xl bg-red-50 text-red-700 text-[12.5px]">${err.message}</div>`;
+    }
+  }
+
+  /* ---------------- 2C. Invoice System (Auto + Manual + PDF & Print) ---------------- */
+  async function loadInvoices() {
+    const data = await api('/api/admin/invoices');
+    state.invoices = data.invoices || [];
+    state.nextManualInvoiceNo = data.nextManualInvoiceNo || 'INV-M-0001';
+    const st = data.stats || { totalCount: 0, autoCount: 0, manualCount: 0, totalBilled: 0, totalPaid: 0, totalDue: 0 };
+
+    const strip = document.getElementById('invoice-stats-strip');
+    if (strip) {
+      strip.innerHTML = `
+        <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm">
+          <p class="text-[11.5px] text-rose font-medium">Total Invoices</p>
+          <p class="font-serif text-[26px] text-burgundy mt-0.5">${st.totalCount}</p>
+          <p class="text-[11px] text-rose">${st.autoCount} Auto Orders · ${st.manualCount} Manual</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm">
+          <p class="text-[11.5px] text-rose font-medium">Total Billed Amount</p>
+          <p class="font-serif text-[26px] text-[#111111] mt-0.5">${bdt(st.totalBilled)}</p>
+          <p class="text-[11px] text-rose">Excluding cancelled</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm">
+          <p class="text-[11.5px] text-rose font-medium">Collected / Paid</p>
+          <p class="font-serif text-[26px] text-emerald-700 mt-0.5">${bdt(st.totalPaid)}</p>
+          <p class="text-[11px] text-forest">Verified payments</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm">
+          <p class="text-[11.5px] text-rose font-medium">Balance Due / COD</p>
+          <p class="font-serif text-[26px] text-amber-700 mt-0.5">${bdt(st.totalDue)}</p>
+          <p class="text-[11px] text-rose">To collect on delivery</p>
+        </div>
+      `;
+    }
+    renderInvoicesTable();
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function invoicePayBadge(status) {
+    if (status === 'paid') return '<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase bg-emerald-100 text-emerald-800">PAID</span>';
+    if (status === 'partial') return '<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase bg-blue-100 text-blue-800">PARTIAL</span>';
+    return '<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase bg-amber-100 text-amber-800">UNPAID / COD</span>';
+  }
+
+  function renderInvoicesTable() {
+    const tbody = document.getElementById('invoices-tbody');
+    if (!tbody) return;
+    const q = (document.getElementById('invoice-search')?.value || '').trim().toLowerCase();
+    const typeF = document.getElementById('invoice-type-filter')?.value || '';
+    const payF = document.getElementById('invoice-pay-filter')?.value || '';
+
+    const filtered = (state.invoices || []).filter((inv) => {
+      if (typeF && inv.type !== typeF) return false;
+      if (payF && inv.paymentStatus !== payF) return false;
+      if (q) {
+        const hay = `${inv.invoiceNo} ${inv.orderRef || ''} ${inv.customerName} ${inv.phone} ${inv.trackingCode || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    tbody.innerHTML = filtered.map((inv) => `
+      <tr class="hover:bg-blush/35">
+        <td class="px-4 py-3 whitespace-nowrap">
+          <button onclick="AdminApp.openInvoicePreview('${inv.id}')" class="font-mono font-bold text-burgundy hover:underline">${inv.invoiceNo}</button>
+          <div class="text-[11px] text-rose">${inv.issueDate || (inv.createdAt || '').slice(0, 10)}${inv.orderRef ? ` · Ref ${inv.orderRef}` : ''}</div>
+        </td>
+        <td class="px-4 py-3 whitespace-nowrap">
+          ${inv.type === 'auto'
+            ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">⚡ Auto Order</span>'
+            : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-800 border border-purple-200">✍️ Manual</span>'}
+        </td>
+        <td class="px-4 py-3">
+          <div class="font-medium text-[#111111]">${inv.customerName}</div>
+          <div class="text-[11.5px] text-rose">${inv.phone || '—'} · ${(inv.items || []).length} item(s)</div>
+        </td>
+        <td class="px-4 py-3 whitespace-nowrap">
+          <div class="flex items-center gap-1.5">${invoicePayBadge(inv.paymentStatus)} <span class="text-[11.5px] text-rose uppercase font-mono">${inv.paymentMethod || 'COD'}</span></div>
+          ${inv.trackingCode ? `<div class="text-[11px] text-burgundy font-mono mt-0.5">🚚 ${inv.trackingCode}</div>` : ''}
+        </td>
+        <td class="px-4 py-3 text-right whitespace-nowrap">
+          <div class="font-semibold text-[#111111]">${bdt(inv.total)}</div>
+          ${inv.balanceDue > 0 ? `<div class="text-[11px] text-amber-700 font-medium">Due: ${bdt(inv.balanceDue)}</div>` : '<div class="text-[11px] text-emerald-700">Settled</div>'}
+        </td>
+        <td class="px-4 py-3 text-right whitespace-nowrap">
+          <div class="inline-flex flex-wrap justify-end gap-1.5">
+            <button onclick="AdminApp.openInvoicePreview('${inv.id}')" class="px-2.5 py-1 rounded-full bg-blush hover:bg-burgundy hover:text-white text-[11px] font-medium text-burgundy transition">👁 View</button>
+            <button onclick="AdminApp.openInvoicePreview('${inv.id}', 'pdf')" class="px-2.5 py-1 rounded-full bg-gold/25 hover:bg-gold text-[11px] font-bold text-wpdark transition">⬇ PDF</button>
+            <button onclick="AdminApp.openInvoicePreview('${inv.id}', 'print')" class="px-2.5 py-1 rounded-full bg-[#111111] hover:bg-burgundy text-white text-[11px] font-medium transition">🖨 Print</button>
+            ${inv.type === 'manual' ? `
+              <button onclick="AdminApp.openInvoiceBuilder('${inv.id}')" class="px-2 py-1 rounded-full border border-[#ddd3d6] hover:border-burgundy text-[11px] font-medium">Edit</button>
+              <button onclick="AdminApp.deleteManualInvoice('${inv.id}', '${inv.invoiceNo}')" class="px-2 py-1 rounded-full text-red-700 hover:bg-red-50 text-[11px]">Del</button>
+            ` : ''}
+          </div>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="6" class="p-8 text-center text-rose">No invoices match your filter.</td></tr>';
+  }
+
+  async function openInvoiceBuilder(editId = null) {
+    // Load store products for quick-pick dropdown if not cached yet
+    if (!state.products || !state.products.length) {
+      try {
+        const pr = await api('/api/admin/products');
+        state.products = pr.products || [];
+      } catch {}
+    }
+    const picker = document.getElementById('inv-product-picker');
+    if (picker) {
+      picker.innerHTML = '<option value="">+ Quick-pick store product...</option>' +
+        (state.products || []).map((p) => `<option value="${p.id}">${p.shortName || p.name} (${bdt(p.minPrice)})</option>`).join('');
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const existing = editId ? (state.invoices || []).find((x) => x.id === editId && x.type === 'manual') : null;
+    document.getElementById('inv-edit-id').value = existing ? existing.id : '';
+    document.getElementById('inv-builder-title').textContent = existing ? `Edit Invoice ${existing.invoiceNo}` : 'Create Manual Invoice';
+    document.getElementById('inv-no').value = existing ? existing.invoiceNo : (state.nextManualInvoiceNo || 'INV-M-0001');
+    document.getElementById('inv-issue-date').value = existing ? (existing.issueDate || today) : today;
+    document.getElementById('inv-due-date').value = existing ? (existing.dueDate || today) : today;
+    document.getElementById('inv-cust-name').value = existing ? existing.customerName : '';
+    document.getElementById('inv-cust-phone').value = existing ? existing.phone : '';
+    document.getElementById('inv-cust-email').value = existing ? existing.email : '';
+    document.getElementById('inv-cust-district').value = existing ? existing.district : 'Dhaka Metro';
+    document.getElementById('inv-cust-address').value = existing ? existing.address : '';
+    document.getElementById('inv-discount').value = existing ? Number(existing.discount || 0) : 0;
+    document.getElementById('inv-delivery').value = existing ? Number(existing.deliveryFee || 0) : 70;
+    document.getElementById('inv-advance').value = existing ? Number(existing.advancePaid || 0) : 0;
+    document.getElementById('inv-pay-method').value = existing ? (existing.paymentMethod || 'Cash on Delivery') : 'Cash on Delivery';
+    document.getElementById('inv-pay-status').value = existing ? (existing.paymentStatus || 'unpaid') : 'unpaid';
+    document.getElementById('inv-trx').value = existing ? (existing.transactionId || '') : '';
+    document.getElementById('inv-courier').value = existing ? (existing.courierName || '') : '';
+    document.getElementById('inv-tracking').value = existing ? (existing.trackingCode || '') : '';
+    document.getElementById('inv-notes').value = existing ? (existing.notes || '') : 'Thank you for shopping with Mat Mohol BD! Check product upon delivery.';
+
+    const tbody = document.getElementById('inv-items-tbody');
+    tbody.innerHTML = '';
+    if (existing && existing.items && existing.items.length) {
+      existing.items.forEach((it) => addInvoiceItemRow(it.name, it.size, it.qty, it.unitPrice));
+    } else {
+      addInvoiceItemRow('', '', 1, 0);
+    }
+    recalcInvoiceBuilder();
+    openModal('invoice-builder-modal');
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function addInvoiceItemRow(name = '', size = '', qty = 1, unitPrice = 0) {
+    const tbody = document.getElementById('inv-items-tbody');
+    if (!tbody) return;
+    const tr = document.createElement('tr');
+    tr.className = 'inv-item-row';
+    tr.innerHTML = `
+      <td class="px-2 py-2"><input type="text" class="inv-it-name w-full h-8 px-2.5 rounded border border-[#ddd3d6]" value="${String(name).replace(/"/g, '&quot;')}" placeholder="Product or item name" /></td>
+      <td class="px-2 py-2"><input type="text" class="inv-it-size w-full h-8 px-2 rounded border border-[#ddd3d6]" value="${String(size).replace(/"/g, '&quot;')}" placeholder="e.g. 80×140cm" /></td>
+      <td class="px-2 py-2"><input type="number" min="1" class="inv-it-qty w-full h-8 px-2 rounded border border-[#ddd3d6] text-center" value="${Number(qty || 1)}" oninput="AdminApp.recalcInvoiceBuilder()" /></td>
+      <td class="px-2 py-2"><input type="number" min="0" class="inv-it-price w-full h-8 px-2 rounded border border-[#ddd3d6] text-right font-mono" value="${Number(unitPrice || 0)}" oninput="AdminApp.recalcInvoiceBuilder()" /></td>
+      <td class="px-3 py-2 text-right font-semibold font-mono inv-it-line">৳0</td>
+      <td class="px-1 py-2 text-center"><button type="button" onclick="this.closest('tr').remove(); AdminApp.recalcInvoiceBuilder();" class="text-red-600 hover:bg-red-50 w-7 h-7 rounded-full">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+    recalcInvoiceBuilder();
+  }
+
+  function addProductToInvoice() {
+    const sel = document.getElementById('inv-product-picker');
+    const pid = sel?.value;
+    if (!pid) return;
+    const p = (state.products || []).find((x) => x.id === pid);
+    if (!p) return;
+    const firstSize = (p.sizes && p.sizes[0]) || {};
+    // Remove empty placeholder first row if untouched
+    const rows = document.querySelectorAll('#inv-items-tbody .inv-item-row');
+    if (rows.length === 1 && !rows[0].querySelector('.inv-it-name').value.trim()) {
+      rows[0].remove();
+    }
+    addInvoiceItemRow(p.shortName || p.name, firstSize.label || '', 1, Number(firstSize.price || p.minPrice || 0));
+    sel.value = '';
+  }
+
+  function recalcInvoiceBuilder() {
+    let subtotal = 0;
+    document.querySelectorAll('#inv-items-tbody .inv-item-row').forEach((tr) => {
+      const qty = Math.max(1, Number(tr.querySelector('.inv-it-qty')?.value || 1));
+      const price = Math.max(0, Number(tr.querySelector('.inv-it-price')?.value || 0));
+      const line = qty * price;
+      subtotal += line;
+      const cell = tr.querySelector('.inv-it-line');
+      if (cell) cell.textContent = bdt(line);
+    });
+    const discount = Math.max(0, Number(document.getElementById('inv-discount')?.value || 0));
+    const delivery = Math.max(0, Number(document.getElementById('inv-delivery')?.value || 0));
+    const total = Math.max(0, subtotal - discount + delivery);
+    const payStatus = document.getElementById('inv-pay-status')?.value || 'unpaid';
+    const advEl = document.getElementById('inv-advance');
+    let advance = Math.max(0, Number(advEl?.value || 0));
+    if (payStatus === 'paid') {
+      advance = total;
+      if (advEl) advEl.value = total;
+    } else if (payStatus === 'unpaid') {
+      advance = 0;
+      if (advEl) advEl.value = 0;
+    }
+    const due = Math.max(0, total - advance);
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = bdt(v); };
+    set('inv-calc-subtotal', subtotal);
+    set('inv-calc-total', total);
+    set('inv-calc-due', due);
+  }
+
+  async function saveManualInvoice(openAfter = false) {
+    const editId = document.getElementById('inv-edit-id').value.trim();
+    const customerName = document.getElementById('inv-cust-name').value.trim();
+    if (!customerName) { toast('Customer name is required.', true); return; }
+    const items = [];
+    document.querySelectorAll('#inv-items-tbody .inv-item-row').forEach((tr) => {
+      const name = tr.querySelector('.inv-it-name')?.value.trim() || '';
+      if (!name) return;
+      items.push({
+        name,
+        size: tr.querySelector('.inv-it-size')?.value.trim() || '',
+        qty: Math.max(1, Number(tr.querySelector('.inv-it-qty')?.value || 1)),
+        unitPrice: Math.max(0, Number(tr.querySelector('.inv-it-price')?.value || 0))
+      });
+    });
+    if (!items.length) { toast('Add at least one invoice item.', true); return; }
+
+    const payload = {
+      invoiceNo: document.getElementById('inv-no').value.trim(),
+      issueDate: document.getElementById('inv-issue-date').value,
+      dueDate: document.getElementById('inv-due-date').value,
+      customerName,
+      phone: document.getElementById('inv-cust-phone').value.trim(),
+      email: document.getElementById('inv-cust-email').value.trim(),
+      district: document.getElementById('inv-cust-district').value.trim(),
+      address: document.getElementById('inv-cust-address').value.trim(),
+      items,
+      discount: Number(document.getElementById('inv-discount').value || 0),
+      deliveryFee: Number(document.getElementById('inv-delivery').value || 0),
+      advancePaid: Number(document.getElementById('inv-advance').value || 0),
+      paymentMethod: document.getElementById('inv-pay-method').value,
+      paymentStatus: document.getElementById('inv-pay-status').value,
+      transactionId: document.getElementById('inv-trx').value.trim(),
+      courierName: document.getElementById('inv-courier').value.trim(),
+      trackingCode: document.getElementById('inv-tracking').value.trim(),
+      notes: document.getElementById('inv-notes').value.trim()
+    };
+
+    try {
+      const res = editId
+        ? await api(`/api/admin/invoices/${encodeURIComponent(editId)}`, { method: 'PUT', body: JSON.stringify(payload) })
+        : await api('/api/admin/invoices', { method: 'POST', body: JSON.stringify(payload) });
+      toast(editId ? `Invoice ${res.invoice.invoiceNo} updated!` : `Manual Invoice ${res.invoice.invoiceNo} created!`);
+      closeModal('invoice-builder-modal');
+      await loadInvoices();
+      if (openAfter && res.invoice) {
+        openInvoicePreview(res.invoice.id);
+      }
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function deleteManualInvoice(id, invNo) {
+    if (!confirm(`Delete manual invoice ${invNo} permanently?`)) return;
+    try {
+      await api(`/api/admin/invoices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      toast(`Invoice ${invNo} deleted`);
+      await loadInvoices();
+    } catch (err) { toast(err.message, true); }
+  }
+
+  async function openOrderInvoice(orderRef, autoAction = null) {
+    if (!state.invoices || !state.invoices.length) {
+      try { const d = await api('/api/admin/invoices'); state.invoices = d.invoices || []; } catch {}
+    }
+    let inv = (state.invoices || []).find((x) => x.id === `auto-${orderRef}` || x.orderRef === orderRef);
+    if (!inv) {
+      const o = (state.orders || []).find((x) => x.orderRef === orderRef);
+      if (!o) { toast('Order invoice not found.', true); return; }
+      const paid = o.paymentStatus === 'paid';
+      inv = {
+        id: `auto-${o.orderRef}`,
+        invoiceNo: String(o.orderRef || '').replace(/^MM-/, 'INV-'),
+        type: 'auto',
+        orderRef: o.orderRef,
+        issueDate: String(o.createdAt || '').slice(0, 10),
+        customerName: o.customerName,
+        phone: o.phone,
+        email: o.email,
+        address: o.address,
+        district: o.district,
+        items: (o.items || []).map((i) => ({ name: i.name, size: i.size || '', qty: Number(i.qty || 1), unitPrice: Number(i.priceBdt || i.unitPrice || 0) })),
+        subtotal: Number(o.subtotal || 0),
+        discount: Number(o.discount || 0),
+        promoCode: o.promoCode || '',
+        deliveryFee: Number(o.deliveryFee || 0),
+        total: Number(o.total || 0),
+        advancePaid: paid ? Number(o.total || 0) : 0,
+        balanceDue: paid ? 0 : Number(o.total || 0),
+        paymentMethod: String(o.paymentMethod || 'COD').toUpperCase(),
+        paymentStatus: paid ? 'paid' : 'unpaid',
+        transactionId: o.transactionId || '',
+        courierName: o.courierName || '',
+        trackingCode: o.trackingCode || '',
+        notes: o.notes || 'Thank you for shopping with Mat Mohol BD!'
+      };
+    }
+    closeModal('order-detail-modal');
+    openInvoicePreview(inv, autoAction);
+  }
+
+  function numberToWordsBDT(num) {
+    const n = Math.round(Number(num || 0));
+    if (!n) return 'Zero Taka Only';
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const two = (v) => v < 20 ? ones[v] : (tens[Math.floor(v / 10)] + (v % 10 ? ' ' + ones[v % 10] : ''));
+    const three = (v) => (v >= 100 ? ones[Math.floor(v / 100)] + ' Hundred' + (v % 100 ? ' ' : '') : '') + (v % 100 ? two(v % 100) : '');
+    let out = '';
+    const crore = Math.floor(n / 10000000);
+    const lakh = Math.floor((n % 10000000) / 100000);
+    const thousand = Math.floor((n % 100000) / 1000);
+    const rest = n % 1000;
+    if (crore) out += two(crore) + ' Crore ';
+    if (lakh) out += two(lakh) + ' Lakh ';
+    if (thousand) out += two(thousand) + ' Thousand ';
+    if (rest) out += three(rest);
+    return 'Taka ' + out.trim() + ' Only';
+  }
+
+  function escHtml(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function buildInvoiceSheetMarkup(inv) {
+    const isPaid = inv.paymentStatus === 'paid';
+    const isPartial = inv.paymentStatus === 'partial';
+    const stampText = isPaid ? 'PAID IN FULL' : isPartial ? 'PARTIAL PAID' : 'CASH ON DELIVERY';
+    const stampBorder = isPaid ? '#059669' : isPartial ? '#2563eb' : '#450e22';
+    const stampBg = isPaid ? '#ecfdf5' : isPartial ? '#eff6ff' : '#fdf2f5';
+    const stampColor = isPaid ? '#047857' : isPartial ? '#1d4ed8' : '#450e22';
+    const logoUrl = `${window.location.origin}/assets/logo-circle.png`;
+    const issueDate = inv.issueDate || String(inv.createdAt || '').slice(0, 10);
+    const dueDate = inv.dueDate || issueDate;
+    const addr = [inv.address, inv.district].filter(Boolean).join(', ') || 'Dhaka, Bangladesh';
+    const itemsRows = (inv.items || []).map((it, idx) => {
+      const qty = Math.max(1, Number(it.qty || 1));
+      const price = Number(it.unitPrice || 0);
+      const amt = qty * price;
+      const bg = idx % 2 === 1 ? '#faf7f8' : '#ffffff';
+      return `
+        <tr style="background:${bg}; border-bottom:1px solid #eee6e8;">
+          <td style="padding:10px 12px; color:#8c5b6a; font-family:'Spline Sans Mono',monospace; font-size:12px;">${String(idx + 1).padStart(2, '0')}</td>
+          <td style="padding:10px 12px;">
+            <div style="font-weight:600; color:#181415; font-size:13px;">${escHtml(it.name)}</div>
+            ${it.size ? `<div style="font-size:11px; color:#77686d; margin-top:2px;">Size / Spec: ${escHtml(it.size)}</div>` : ''}
+          </td>
+          <td style="padding:10px 12px; text-align:center; font-weight:600; font-size:12.5px;">${qty}</td>
+          <td style="padding:10px 12px; text-align:right; font-family:'Spline Sans Mono',monospace; font-size:12.5px; color:#333;">${bdt(price)}</td>
+          <td style="padding:10px 12px; text-align:right; font-family:'Spline Sans Mono',monospace; font-weight:700; font-size:12.5px; color:#181415;">${bdt(amt)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    return `
+      <div style="font-family:'Work Sans',Arial,sans-serif; color:#1c191a; background:#ffffff; line-height:1.45;">
+        <!-- Top Burgundy & Gold Executive Accent -->
+        <div style="height:7px; background:linear-gradient(90deg,#450e22 0%,#7a2845 65%,#c9a96e 100%); border-radius:4px; margin-bottom:22px;"></div>
+
+        <!-- Brand & Invoice Title Header -->
+        <table style="width:100%; border-collapse:collapse; margin-bottom:20px; border-bottom:1.5px solid #ece3e6;">
+          <tr>
+            <td style="vertical-align:top; padding-bottom:18px;">
+              <table style="border-collapse:collapse;">
+                <tr>
+                  <td style="vertical-align:top; padding-right:14px;">
+                    <img src="${logoUrl}" alt="Mat Mohol BD" style="width:62px; height:62px; border-radius:50%; object-fit:contain; border:1.5px solid #e7dce0; background:#fdf8ef;" />
+                  </td>
+                  <td style="vertical-align:top;">
+                    <div style="font-family:'DM Serif Text',Georgia,serif; font-size:28px; color:#450e22; line-height:1.05; letter-spacing:-0.01em;">Mat Mohol BD</div>
+                    <div style="font-family:'Spline Sans Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:0.18em; color:#8c5b6a; margin-top:4px;">Your Home, Our Care &middot; Premium Rugs &amp; Mats</div>
+                    <div style="font-size:11.5px; color:#4b4346; margin-top:8px; line-height:1.5;">
+                      RH Home Center, Farmgate, Green Road, Dhaka-1205, Bangladesh<br />
+                      Hotline / WhatsApp: <strong style="color:#1c191a;">01406-188995</strong> &nbsp;|&nbsp; Web: <strong style="color:#1c191a;">matmoholbd.com</strong>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+            <td style="vertical-align:top; text-align:right; padding-bottom:18px; width:230px;">
+              <div style="font-family:'Spline Sans Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.2em; color:#8c5b6a;">Sales Invoice</div>
+              <div style="font-family:'Spline Sans Mono',monospace; font-size:23px; font-weight:700; color:#450e22; margin-top:2px;">${escHtml(inv.invoiceNo)}</div>
+              <div style="font-size:11.5px; color:#4b4346; margin-top:6px; line-height:1.55;">
+                Invoice Date: <strong style="color:#181415;">${escHtml(issueDate)}</strong><br />
+                ${dueDate && dueDate !== issueDate ? `Delivery Date: <strong style="color:#181415;">${escHtml(dueDate)}</strong><br />` : ''}
+                ${inv.orderRef ? `Order Ref: <strong style="font-family:'Spline Sans Mono',monospace; color:#181415;">${escHtml(inv.orderRef)}</strong>` : ''}
+              </div>
+              <div style="margin-top:9px;">
+                <span style="display:inline-block; padding:4px 11px; border:1.5px solid ${stampBorder}; background:${stampBg}; color:${stampColor}; border-radius:4px; font-family:'Spline Sans Mono',monospace; font-size:10.5px; font-weight:700; letter-spacing:0.08em;">${stampText}</span>
+              </div>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Billing & Dispatch Boxes -->
+        <table style="width:100%; border-collapse:separate; border-spacing:0; margin-bottom:22px;">
+          <tr>
+            <td style="width:49%; vertical-align:top; background:#faf7f8; border:1px solid #eee5e8; border-radius:10px; padding:13px 15px;">
+              <div style="font-family:'Spline Sans Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:0.16em; color:#8c5b6a; font-weight:700; margin-bottom:6px;">Billed &amp; Shipped To</div>
+              <div style="font-size:15px; font-weight:700; color:#181415;">${escHtml(inv.customerName)}</div>
+              ${inv.phone ? `<div style="font-size:12px; color:#333; margin-top:3px;">Phone: <strong>${escHtml(inv.phone)}</strong></div>` : ''}
+              ${inv.email ? `<div style="font-size:11.5px; color:#555; margin-top:2px;">Email: ${escHtml(inv.email)}</div>` : ''}
+              <div style="font-size:12px; color:#4b4346; margin-top:5px;">${escHtml(addr)}</div>
+            </td>
+            <td style="width:2%;"></td>
+            <td style="width:49%; vertical-align:top; background:#faf7f8; border:1px solid #eee5e8; border-radius:10px; padding:13px 15px; font-size:12px; color:#333;">
+              <div style="font-family:'Spline Sans Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:0.16em; color:#8c5b6a; font-weight:700; margin-bottom:6px;">Payment &amp; Dispatch Details</div>
+              <div style="margin-bottom:3px;">Payment Method: <strong style="text-transform:uppercase; color:#181415;">${escHtml(inv.paymentMethod || 'Cash on Delivery')}</strong></div>
+              <div style="margin-bottom:3px;">Payment Status: <strong style="text-transform:uppercase; color:${stampColor};">${escHtml(inv.paymentStatus || 'unpaid')}</strong></div>
+              ${inv.transactionId ? `<div style="margin-bottom:3px;">Transaction ID: <strong style="font-family:'Spline Sans Mono',monospace;">${escHtml(inv.transactionId)}</strong></div>` : ''}
+              ${inv.courierName ? `<div style="margin-bottom:3px;">Courier Partner: <strong>${escHtml(inv.courierName)}</strong></div>` : ''}
+              ${inv.trackingCode ? `<div>Tracking ID: <strong style="font-family:'Spline Sans Mono',monospace; color:#450e22;">${escHtml(inv.trackingCode)}</strong></div>` : ''}
+            </td>
+          </tr>
+        </table>
+
+        <!-- Itemized Products Table -->
+        <table style="width:100%; border-collapse:collapse; margin-bottom:22px; border:1px solid #eee6e8;">
+          <thead>
+            <tr style="background:#450e22; color:#fbe9e4;">
+              <th style="padding:10px 12px; text-align:left; font-family:'Spline Sans Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em; width:42px;">#</th>
+              <th style="padding:10px 12px; text-align:left; font-family:'Spline Sans Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em;">Product Description</th>
+              <th style="padding:10px 12px; text-align:center; font-family:'Spline Sans Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em; width:58px;">Qty</th>
+              <th style="padding:10px 12px; text-align:right; font-family:'Spline Sans Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em; width:115px;">Unit Price</th>
+              <th style="padding:10px 12px; text-align:right; font-family:'Spline Sans Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em; width:125px;">Amount (BDT)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsRows}
+          </tbody>
+        </table>
+
+        <!-- Summary & Amount in Words -->
+        <table style="width:100%; border-collapse:collapse; margin-bottom:28px;">
+          <tr>
+            <td style="width:52%; vertical-align:top; padding-right:20px;">
+              <div style="background:#faf7f8; border:1px solid #eee5e8; border-radius:9px; padding:11px 14px; margin-bottom:10px;">
+                <div style="font-family:'Spline Sans Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:0.14em; color:#8c5b6a; font-weight:700; margin-bottom:4px;">Amount in Words</div>
+                <div style="font-size:12px; font-weight:600; color:#450e22;">${escHtml(numberToWordsBDT(inv.total))}</div>
+              </div>
+              <div style="background:#faf7f8; border:1px solid #eee5e8; border-radius:9px; padding:11px 14px;">
+                <div style="font-family:'Spline Sans Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:0.14em; color:#8c5b6a; font-weight:700; margin-bottom:4px;">Terms &amp; Notes</div>
+                <div style="font-size:11.5px; color:#555;">${escHtml(inv.notes || 'Thank you for shopping with Mat Mohol BD! Please inspect your product upon delivery.')}</div>
+              </div>
+            </td>
+            <td style="width:48%; vertical-align:top;">
+              <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+                <tr>
+                  <td style="padding:5px 0; color:#555;">Subtotal</td>
+                  <td style="padding:5px 0; text-align:right; font-family:'Spline Sans Mono',monospace; font-weight:600;">${bdt(inv.subtotal)}</td>
+                </tr>
+                ${Number(inv.discount || 0) > 0 ? `
+                <tr>
+                  <td style="padding:5px 0; color:#047857;">Discount${inv.promoCode ? ` (${escHtml(inv.promoCode)})` : ''}</td>
+                  <td style="padding:5px 0; text-align:right; font-family:'Spline Sans Mono',monospace; font-weight:600; color:#047857;">-${bdt(inv.discount)}</td>
+                </tr>` : ''}
+                <tr>
+                  <td style="padding:5px 0; color:#555;">Delivery Charge</td>
+                  <td style="padding:5px 0; text-align:right; font-family:'Spline Sans Mono',monospace; font-weight:600;">${bdt(inv.deliveryFee || 0)}</td>
+                </tr>
+                <tr style="border-top:2px solid #450e22;">
+                  <td style="padding:10px 0 6px; font-size:15.5px; font-weight:700; color:#450e22;">Grand Total</td>
+                  <td style="padding:10px 0 6px; text-align:right; font-family:'Spline Sans Mono',monospace; font-size:16px; font-weight:700; color:#450e22;">${bdt(inv.total)}</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0; color:#047857; font-size:12px;">Paid / Advance</td>
+                  <td style="padding:4px 0; text-align:right; font-family:'Spline Sans Mono',monospace; font-weight:600; color:#047857; font-size:12px;">${bdt(inv.advancePaid || 0)}</td>
+                </tr>
+              </table>
+              <div style="margin-top:8px; padding:10px 13px; background:#f7f2f2; border:1.5px solid #e4d4d9; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-weight:700; font-size:13px; color:#181415;">Balance Due (COD)</span>
+                <span style="font-family:'Spline Sans Mono',monospace; font-weight:700; font-size:15px; color:#450e22;">${bdt(inv.balanceDue || 0)}</span>
+              </div>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Signatures & Executive Footer -->
+        <table style="width:100%; border-collapse:collapse; margin-top:26px; padding-top:16px; border-top:1px solid #eee6e8;">
+          <tr>
+            <td style="width:33%; vertical-align:bottom; padding-top:22px;">
+              <div style="border-bottom:1px solid #bbaab0; width:155px; margin-bottom:6px;"></div>
+              <div style="font-family:'Spline Sans Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:0.14em; color:#8c5b6a;">Customer Signature</div>
+            </td>
+            <td style="width:34%; text-align:center; vertical-align:bottom; padding-top:18px; font-size:10.5px; color:#77686d;">
+              <strong style="color:#450e22;">Mat Mohol BD</strong><br />
+              RH Home Center, Farmgate, Dhaka<br />
+              01406-188995 &middot; matmoholbd.com
+            </td>
+            <td style="width:33%; text-align:right; vertical-align:bottom; padding-top:22px;">
+              <div style="border-bottom:1px solid #bbaab0; width:165px; margin-left:auto; margin-bottom:6px;"></div>
+              <div style="font-family:'Spline Sans Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:0.14em; color:#8c5b6a;">Authorized Signature</div>
+            </td>
+          </tr>
+        </table>
+      </div>
+    `;
+  }
+
+  function buildStandalonePrintDoc(inv) {
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Invoice ${escHtml(inv.invoiceNo)} — Mat Mohol BD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Text&family=Spline+Sans+Mono:wght@400;600;700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html, body { margin: 0; padding: 0; background: #ffffff; }
+    .a4-page { width: 210mm; min-height: 297mm; padding: 13mm 15mm; margin: 0 auto; background: #ffffff; }
+  </style>
+</head>
+<body>
+  <div class="a4-page">${buildInvoiceSheetMarkup(inv)}</div>
+</body>
+</html>`;
+  }
+
+  function openInvoicePreview(invOrId, autoAction = null) {
+    const inv = typeof invOrId === 'string'
+      ? (state.invoices || []).find((x) => x.id === invOrId)
+      : invOrId;
+    if (!inv) { toast('Invoice not found.', true); return; }
+    state.activeInvoice = inv;
+
+    const barTitle = document.getElementById('inv-preview-bar-title');
+    if (barTitle) barTitle.textContent = `${inv.invoiceNo} · ${inv.customerName}`;
+
+    const sheet = document.getElementById('invoice-print-sheet');
+    sheet.innerHTML = buildInvoiceSheetMarkup(inv);
+
+    openModal('invoice-preview-modal');
+    if (window.lucide) lucide.createIcons();
+
+    if (autoAction === 'pdf') {
+      setTimeout(() => downloadInvoicePdf(), 250);
+    } else if (autoAction === 'print') {
+      setTimeout(() => printInvoiceSheet(), 250);
+    }
+  }
+
+  async function downloadInvoicePdf() {
+    const inv = state.activeInvoice;
+    const sheet = document.getElementById('invoice-print-sheet');
+    if (!inv || !sheet) return;
+    const btn = document.getElementById('inv-pdf-btn');
+    const safeName = `Mat-Mohol-BD-${String(inv.invoiceNo || 'Invoice').replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
+    if (typeof window.html2pdf === 'undefined') {
+      toast('PDF library loading... opening clean print dialog instead.');
+      printInvoiceSheet();
+      return;
+    }
+    try {
+      if (btn) { btn.disabled = true; btn.textContent = 'Generating PDF...'; }
+      await window.html2pdf()
+        .set({
+          margin: [10, 10, 10, 10],
+          filename: safeName,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        })
+        .from(sheet)
+        .save();
+      toast(`Downloaded ${safeName}`);
+    } catch (err) {
+      toast('PDF export fallback: opening clean print dialog.', true);
+      printInvoiceSheet();
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="download" class="w-3.5 h-3.5"></i> Download PDF';
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+  }
+
+  function printInvoiceSheet() {
+    const inv = state.activeInvoice;
+    if (!inv) return;
+    // Isolated hidden iframe print — guarantees ONLY the branded A4 invoice prints (zero admin dashboard UI ever leaks)
+    const oldFrame = document.getElementById('mm-isolated-print-frame');
+    if (oldFrame) oldFrame.remove();
+    const iframe = document.createElement('iframe');
+    iframe.id = 'mm-isolated-print-frame';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(buildStandalonePrintDoc(inv));
+    doc.close();
+
+    const triggerPrint = () => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } catch {
+        window.print();
+      }
+      setTimeout(() => iframe.remove(), 3000);
+    };
+
+    const img = doc.querySelector('img');
+    if (img && !img.complete) {
+      img.onload = () => setTimeout(triggerPrint, 180);
+      img.onerror = () => setTimeout(triggerPrint, 180);
+      setTimeout(triggerPrint, 1200);
+    } else {
+      setTimeout(triggerPrint, 250);
     }
   }
 
@@ -1483,6 +2117,9 @@ const AdminApp = (() => {
 
     document.getElementById('courier-rules-form')?.addEventListener('submit', saveCourierRules);
     document.getElementById('admin-track-form')?.addEventListener('submit', adminTrackCourier);
+    document.getElementById('invoice-search')?.addEventListener('input', renderInvoicesTable);
+    document.getElementById('invoice-type-filter')?.addEventListener('change', renderInvoicesTable);
+    document.getElementById('invoice-pay-filter')?.addEventListener('change', renderInvoicesTable);
 
     document.getElementById('settings-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1534,6 +2171,17 @@ const AdminApp = (() => {
     dispatchOrderCourier,
     syncCourierStatus,
     adminTrackCourier,
+    loadInvoices,
+    openInvoiceBuilder,
+    addInvoiceItemRow,
+    addProductToInvoice,
+    recalcInvoiceBuilder,
+    saveManualInvoice,
+    deleteManualInvoice,
+    openOrderInvoice,
+    openInvoicePreview,
+    downloadInvoicePdf,
+    printInvoiceSheet,
     editCategory,
     resetCategoryForm,
     deleteCategory,

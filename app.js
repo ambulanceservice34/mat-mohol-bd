@@ -1329,7 +1329,7 @@ const MMApp = (() => {
         renderCart();
         toast(`Promo ${data.code} applied — ${data.description || 'Discount unlocked'}!`);
       } else {
-        toast(data.error || 'Try WELCOME10 or MOHOL20');
+        toast(data.error || 'Invalid coupon code.');
       }
     } catch {
       if (code === 'MOHOL20' || code === 'WELCOME10') {
@@ -1338,7 +1338,7 @@ const MMApp = (() => {
         renderCart();
         toast(`Promo ${code} applied!`);
       } else {
-        toast('Try WELCOME10 (10% off) or MOHOL20 (20% off ৳15,000+)');
+        toast('Invalid coupon code.');
       }
     }
   }
@@ -1580,7 +1580,7 @@ const MMApp = (() => {
       delivery: `
         <h3 class="font-serif text-[28px] text-burgundy mb-3">Dhaka &amp; Nationwide Delivery</h3>
         <div class="space-y-3 text-[14px] text-[#444444]">
-          <p><strong>Dhaka Metro:</strong> FREE on orders ৳5,000+ (otherwise ৳150). Same-day express dispatch for orders placed before 4 PM.</p>
+          <p><strong>Dhaka Metro:</strong> Same-day / 24h express home delivery across Dhaka Metro.</p>
           <p><strong>Chattogram, Sylhet &amp; All 64 Districts:</strong> 2–4 business days via insured courier delivery right to your doorstep.</p>
         </div>
       `,
@@ -1862,7 +1862,7 @@ const MMApp = (() => {
     if (q.includes('size') || q.includes('sofa')) {
       reply = 'Our popular sizes include <strong>80×140cm</strong> &amp; <strong>160×230cm</strong> Velvet+Felt Carpets, <strong>80×120cm</strong> Velvet Prayer Mats, <strong>40×60cm</strong> Floral/Welcome Doormats (৳330), and <strong>2-Pc Kitchen Mat Sets</strong>.';
     } else if (q.includes('deliver') || q.includes('dhaka')) {
-      reply = 'We dispatch fast home delivery across Dhaka &amp; all 64 districts from <strong>RH Home Center, Farmgate, Green Road, Dhaka-1205</strong>. Free Dhaka delivery on orders ৳5,000+!';
+      reply = 'We dispatch fast home delivery across Dhaka &amp; all 64 districts from <strong>RH Home Center, Farmgate, Green Road, Dhaka-1205</strong>!';
     } else if (q.includes('showroom') || q.includes('address')) {
       reply = 'Visit us at <strong>RH Home Center, Farmgate, Green Road, Dhaka-1205</strong> (ফার্মগেট, গ্রীন রোড, ঢাকা) · Hotline/WhatsApp: <strong>01406-188995</strong> · Email: <strong>info.dkazad80@gmail.com</strong>.';
     }
@@ -1998,11 +1998,10 @@ const MMApp = (() => {
     // Browser Back/Forward URL routing
     window.addEventListener('popstate', handleCurrentRoute);
 
-    // VIP form
-    document.getElementById('vip-form').addEventListener('submit', (e) => {
+    // VIP form (if present)
+    document.getElementById('vip-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
-      document.getElementById('vip-code-box').classList.remove('hidden');
-      toast('Welcome to Mat Mohol BD VIP! Code MOHOL20 unlocked.');
+      document.getElementById('vip-code-box')?.classList.remove('hidden');
     });
 
     // Checkout form -> Real Backend API + Payment Gateway Initiation

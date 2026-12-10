@@ -38,9 +38,10 @@
     };
   </script>
 
-  <!-- Lucide Icons CDN & Chart.js CDN -->
+  <!-- Lucide Icons CDN, Chart.js CDN & html2pdf.js CDN (Direct PDF Export) -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
     body { font-family: 'Work Sans', system-ui, sans-serif; }
@@ -58,8 +59,31 @@
       color: #fbe9e4;
     }
     @media print {
+      @page { size: A4 portrait; margin: 0; }
       .no-print { display: none !important; }
-      body { background: #fff !important; }
+      body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+      body.printing-invoice > *:not(#invoice-preview-modal) { display: none !important; }
+      body.printing-invoice #invoice-preview-modal {
+        position: static !important;
+        inset: auto !important;
+        background: #fff !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      body.printing-invoice #invoice-preview-shell {
+        max-width: 100% !important;
+        max-height: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+      }
+      body.printing-invoice #invoice-print-sheet {
+        padding: 12mm 14mm !important;
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+      }
     }
   </style>
 </head>
@@ -156,6 +180,10 @@
             <span class="flex items-center gap-3"><i data-lucide="truck" class="w-4 h-4 shrink-0"></i> Courier &amp; Tracking</span>
             <span id="sidebar-courier-badge" class="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.5 rounded-full">AUTO</span>
           </button>
+          <button data-view="invoices" class="wp-nav-item w-full flex items-center justify-between px-4 py-2.5 text-left">
+            <span class="flex items-center gap-3"><i data-lucide="file-text" class="w-4 h-4 shrink-0"></i> Invoices</span>
+            <span class="text-[10px] font-semibold bg-gold/20 text-gold border border-gold/30 px-1.5 py-0.5 rounded-full">PDF</span>
+          </button>
           <button data-view="products" class="wp-nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left">
             <i data-lucide="package" class="w-4 h-4 shrink-0"></i>
             <span>Products</span>
@@ -207,6 +235,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="AdminApp.openProductEditor()" class="px-4 py-2 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[12.5px] font-medium">+ Add Product</button>
+              <button onclick="AdminApp.switchView('invoices'); AdminApp.openInvoiceBuilder()" class="px-4 py-2 rounded-full bg-[#111111] hover:bg-burgundy text-white text-[12.5px] font-medium">🧾 Create Invoice</button>
               <button onclick="AdminApp.switchView('couriers')" class="px-4 py-2 rounded-full bg-forest hover:bg-forest/90 text-white text-[12.5px] font-medium">🚚 Courier Auto-Booking</button>
               <button onclick="AdminApp.switchView('payments')" class="px-4 py-2 rounded-full bg-white border border-[#ddd3d6] hover:border-burgundy text-[12.5px] font-medium">Payment API Setup</button>
             </div>
@@ -574,6 +603,57 @@
           </div>
         </section>
 
+        <!-- 2C. INVOICE SYSTEM VIEW (AUTO ORDER INVOICES + MANUAL INVOICES + PDF/PRINT) -->
+        <section id="view-invoices" class="admin-view hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-[28px] text-burgundy">Invoices &amp; Billing</h2>
+              <p class="text-[13.5px] text-rose">Automatic invoices for every website order, plus manual invoice creation with one-click A4 PDF export and print.</p>
+            </div>
+            <button onclick="AdminApp.openInvoiceBuilder()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-semibold shadow-sm transition shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i> Create Manual Invoice
+            </button>
+          </div>
+
+          <!-- Invoice KPI Strip -->
+          <div id="invoice-stats-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+          <!-- Filters & Search -->
+          <div class="bg-white rounded-2xl p-4 border border-[#ebe4e6] shadow-sm flex flex-wrap items-center gap-3">
+            <input id="invoice-search" type="text" placeholder="Search Invoice #, Order Ref, Customer Name or Phone..." class="flex-1 min-w-[220px] h-10 px-4 rounded-full bg-blush text-[13px] focus:outline-none focus:ring-2 focus:ring-burgundy/25" />
+            <select id="invoice-type-filter" class="h-10 px-3.5 rounded-full bg-blush text-[13px] font-medium">
+              <option value="">All Types (Auto + Manual)</option>
+              <option value="auto">⚡ Auto Order Invoices</option>
+              <option value="manual">✍️ Manual Invoices</option>
+            </select>
+            <select id="invoice-pay-filter" class="h-10 px-3.5 rounded-full bg-blush text-[13px] font-medium">
+              <option value="">All Payment Status</option>
+              <option value="paid">Paid</option>
+              <option value="partial">Partial</option>
+              <option value="unpaid">Unpaid / COD</option>
+            </select>
+          </div>
+
+          <!-- Invoices Table -->
+          <div class="bg-white rounded-2xl border border-[#ebe4e6] shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[13px]">
+                <thead class="bg-blush text-[11.5px] uppercase tracking-wider text-rose">
+                  <tr>
+                    <th class="px-4 py-3">Invoice # &amp; Date</th>
+                    <th class="px-4 py-3">Type</th>
+                    <th class="px-4 py-3">Customer</th>
+                    <th class="px-4 py-3">Payment &amp; Status</th>
+                    <th class="px-4 py-3 text-right">Total / Due</th>
+                    <th class="px-4 py-3 text-right">PDF / Print / Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="invoices-tbody" class="divide-y divide-[#f2ecee]"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <!-- 8. MEDIA LIBRARY VIEW -->
         <section id="view-media" class="admin-view hidden space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -866,9 +946,210 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       MANUAL INVOICE BUILDER MODAL
+       ========================================================= -->
+  <div id="invoice-builder-modal" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl w-full max-w-[880px] max-h-[93vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-6 py-4 border-b border-[#efe7e9] flex items-center justify-between bg-blush/50">
+        <div>
+          <h3 id="inv-builder-title" class="font-serif text-[24px] text-burgundy leading-tight">Create Manual Invoice</h3>
+          <p class="text-[12px] text-rose">Create custom sales invoices for showroom walk-ins, WhatsApp/Facebook orders, or corporate clients.</p>
+        </div>
+        <button onclick="AdminApp.closeModal('invoice-builder-modal')" class="p-1.5 rounded-full hover:bg-blush"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="invoice-builder-form" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 text-[13px]">
+        <input type="hidden" id="inv-edit-id" />
+
+        <!-- Invoice Meta -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label class="block text-[11.5px] font-semibold text-burgundy mb-1">Invoice Number</label>
+            <input id="inv-no" type="text" required placeholder="INV-M-2026" class="w-full h-10 px-3 rounded-lg border border-[#ddd3d6] font-mono font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[11.5px] font-semibold mb-1">Issue Date</label>
+            <input id="inv-issue-date" type="date" required class="w-full h-10 px-3 rounded-lg border border-[#ddd3d6]" />
+          </div>
+          <div>
+            <label class="block text-[11.5px] font-semibold mb-1">Due / Delivery Date</label>
+            <input id="inv-due-date" type="date" class="w-full h-10 px-3 rounded-lg border border-[#ddd3d6]" />
+          </div>
+        </div>
+
+        <!-- Customer Billing Info -->
+        <div class="p-4 rounded-xl bg-blush/60 border border-[#ebe0e3] space-y-3">
+          <p class="font-mono text-[10.5px] uppercase tracking-wider text-rose font-semibold">Customer Billing &amp; Delivery Info</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Customer Name *</label>
+              <input id="inv-cust-name" type="text" required placeholder="e.g. Tanvir Ahmed" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Phone Number *</label>
+              <input id="inv-cust-phone" type="text" required placeholder="017XXXXXXXX" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">District / Area</label>
+              <input id="inv-cust-district" type="text" value="Dhaka Metro" placeholder="Dhaka Metro" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6]" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold mb-1">Delivery / Billing Address</label>
+              <input id="inv-cust-address" type="text" placeholder="House, Road, Area, Dhaka" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Email (Optional)</label>
+              <input id="inv-cust-email" type="email" placeholder="customer@email.com" class="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd3d6]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Line Items Builder -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="font-semibold text-[13.5px] text-burgundy">Invoice Line Items</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="inv-product-picker" class="h-9 px-3 rounded-lg border border-[#ddd3d6] bg-white text-[12px] max-w-[260px]">
+                <option value="">+ Quick-pick store product...</option>
+              </select>
+              <button type="button" onclick="AdminApp.addProductToInvoice()" class="h-9 px-3 rounded-lg bg-forest text-white text-[11.5px] font-semibold hover:bg-forest/90">Add Selected</button>
+              <button type="button" onclick="AdminApp.addInvoiceItemRow()" class="h-9 px-3 rounded-lg bg-blush border border-burgundy/25 text-burgundy text-[11.5px] font-semibold hover:bg-burgundy hover:text-white transition">+ Custom Item</button>
+            </div>
+          </div>
+          <div class="border border-[#ebe4e6] rounded-xl overflow-x-auto">
+            <table class="w-full text-left text-[12.5px]">
+              <thead class="bg-blush text-[11px] uppercase text-rose">
+                <tr>
+                  <th class="px-3 py-2">Product / Description</th>
+                  <th class="px-3 py-2 w-[140px]">Size / Spec</th>
+                  <th class="px-3 py-2 w-[75px]">Qty</th>
+                  <th class="px-3 py-2 w-[115px]">Unit Price (৳)</th>
+                  <th class="px-3 py-2 w-[105px] text-right">Amount</th>
+                  <th class="px-2 py-2 w-[36px]"></th>
+                </tr>
+              </thead>
+              <tbody id="inv-items-tbody" class="divide-y divide-[#f2ecee]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Totals, Payment & Courier -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">Payment Method</label>
+                <select id="inv-pay-method" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6] bg-white">
+                  <option value="Cash on Delivery">Cash on Delivery (COD)</option>
+                  <option value="Cash (Showroom)">Cash (Showroom)</option>
+                  <option value="bKash">bKash</option>
+                  <option value="Nagad">Nagad</option>
+                  <option value="Rocket">Rocket</option>
+                  <option value="Card / SSLCommerz">Card / SSLCommerz</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">Payment Status</label>
+                <select id="inv-pay-status" onchange="AdminApp.recalcInvoiceBuilder()" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6] bg-white font-semibold">
+                  <option value="unpaid">Unpaid / COD</option>
+                  <option value="partial">Partial Advance Paid</option>
+                  <option value="paid">Paid in Full</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">Transaction ID</label>
+                <input id="inv-trx" type="text" placeholder="Optional TrxID" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6] font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">Courier Partner</label>
+                <input id="inv-courier" type="text" placeholder="Steadfast / Pathao" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6]" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">Tracking Code</label>
+                <input id="inv-tracking" type="text" placeholder="Optional Code" class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6] font-mono" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Invoice Notes / Terms</label>
+              <input id="inv-notes" type="text" value="Thank you for shopping with Mat Mohol BD! Check product upon delivery." class="w-full h-9 px-3 rounded-lg border border-[#ddd3d6]" />
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-blush/70 rounded-xl p-4 border border-[#ebe0e3] space-y-2.5">
+            <div class="flex items-center justify-between text-[13px]">
+              <span class="text-rose">Subtotal</span>
+              <strong id="inv-calc-subtotal">৳0</strong>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[13px]">
+              <span class="text-rose">Discount (৳)</span>
+              <input id="inv-discount" type="number" min="0" value="0" oninput="AdminApp.recalcInvoiceBuilder()" class="w-28 h-8 px-2.5 rounded-lg bg-white border border-[#ddd3d6] text-right font-mono" />
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[13px]">
+              <span class="text-rose">Delivery Charge (৳)</span>
+              <input id="inv-delivery" type="number" min="0" value="70" oninput="AdminApp.recalcInvoiceBuilder()" class="w-28 h-8 px-2.5 rounded-lg bg-white border border-[#ddd3d6] text-right font-mono" />
+            </div>
+            <div class="flex items-center justify-between text-[16px] font-bold text-burgundy border-t border-[#e4d5da] pt-2">
+              <span>Grand Total</span>
+              <span id="inv-calc-total">৳0</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[13px]">
+              <span class="text-forest font-medium">Advance Paid (৳)</span>
+              <input id="inv-advance" type="number" min="0" value="0" oninput="AdminApp.recalcInvoiceBuilder()" class="w-28 h-8 px-2.5 rounded-lg bg-white border border-[#ddd3d6] text-right font-mono" />
+            </div>
+            <div class="flex items-center justify-between text-[14px] font-bold text-[#111111] bg-white px-3 py-2 rounded-lg border border-[#e7dce0]">
+              <span>Balance Due / COD</span>
+              <span id="inv-calc-due" class="text-burgundy">৳0</span>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div class="px-6 py-4 border-t border-[#efe7e9] bg-blush/40 flex flex-wrap items-center justify-end gap-2.5">
+        <button type="button" onclick="AdminApp.closeModal('invoice-builder-modal')" class="px-5 py-2 rounded-full border border-[#ddd3d6] text-[13px] font-medium hover:bg-white">Cancel</button>
+        <button type="button" onclick="AdminApp.saveManualInvoice(false)" class="px-5 py-2 rounded-full bg-[#111111] hover:bg-burgundy text-white text-[13px] font-semibold transition">Save Invoice</button>
+        <button type="button" onclick="AdminApp.saveManualInvoice(true)" class="px-6 py-2 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[13px] font-semibold transition">Save &amp; Download PDF / Print</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       BRANDED A4 INVOICE PREVIEW · DOWNLOAD PDF & PRINT MODAL
+       ========================================================= -->
+  <div id="invoice-preview-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
+    <div id="invoice-preview-shell" class="bg-[#f4f1f2] rounded-2xl w-full max-w-[840px] max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Action Bar (Hidden in Print) -->
+      <div class="no-print px-5 py-3.5 bg-wpbar text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-text" class="w-4 h-4 text-gold"></i>
+          <span id="inv-preview-bar-title" class="font-mono text-[13px] font-semibold">Invoice Preview</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="inv-pdf-btn" onclick="AdminApp.downloadInvoicePdf()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gold hover:bg-[#d8bb82] text-wpdark text-[12px] font-bold transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Download PDF
+          </button>
+          <button type="button" onclick="AdminApp.printInvoiceSheet()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-burgundy hover:bg-burgundy-hover text-peach text-[12px] font-semibold border border-white/15 transition">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Invoice
+          </button>
+          <button type="button" onclick="AdminApp.closeModal('invoice-preview-modal')" class="p-1.5 rounded-full hover:bg-white/10 text-white/80"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+
+      <!-- Printable / PDF A4 Sheet Container -->
+      <div class="flex-1 overflow-y-auto p-3 sm:p-6">
+        <div id="invoice-print-sheet" class="bg-white mx-auto max-w-[760px] rounded-xl border border-[#e7dfe2] shadow-sm p-6 sm:p-9 text-[#1c191a]"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="admin-toast" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
 
-  <script src="admin.js?v=20261209c"></script>
+  <script src="admin.js?v=20261210a"></script>
 </body>
 </html>

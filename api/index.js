@@ -440,6 +440,44 @@ function attachMedia(prod, mediaMap) {
   return prod;
 }
 
+async function nextOrderRef() {
+  const settings = await getSettingsObj();
+  let maxNum = Number(settings.order_seq_counter || 0);
+  const rows = await sb('mm_orders?select=order_ref');
+  for (const r of rows || []) {
+    const m = String(r.order_ref || '').match(/^MM-(\d+)$/);
+    if (m) {
+      const n = Number(m[1]);
+      if (n > maxNum && n < 999999) maxNum = n;
+    }
+  }
+  const next = maxNum + 1;
+  await sb('mm_settings', { method: 'POST', prefer: 'resolution=merge-duplicates', body: [{ key: 'order_seq_counter', value: String(next) }] });
+  return `MM-${String(next).padStart(4, '0')}`;
+}
+
+async function nextManualInvoiceNo(manualList, increment = false) {
+  const settings = await getSettingsObj();
+  let maxNum = Number(settings.manual_invoice_seq_counter || 0);
+  for (const inv of manualList || []) {
+    const m = String(inv.invoiceNo || '').match(/^INV-M-(\d+)$/);
+    if (m) {
+      const n = Number(m[1]);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  const next = maxNum + 1;
+  if (increment) {
+    await sb('mm_settings', { method: 'POST', prefer: 'resolution=merge-duplicates', body: [{ key: 'manual_invoice_seq_counter', value: String(next) }] });
+  }
+  return `INV-M-${String(next).padStart(4, '0')}`;
+}
+
+function formatAutoInvoiceNo(orderRef) {
+  const m = String(orderRef || '').match(/^MM-(\d+)$/);
+  return m ? `INV-${m[1].padStart(4, '0')}` : `INV-${orderRef}`;
+}
+
 const DEFAULT_COURIER_CONFIG = {
   autoSendEnabled: true,
   autoTrigger: 'on_checkout', // 'on_checkout' | 'on_confirm'
@@ -583,7 +621,9 @@ async function dispatchOrderToCourier(order, providerOverride = null, triggerSou
           note: entry.courierNote
         })
       });
-      const data = await resp.json().catch(() => ({}));
+      const rawTxt = await resp.text();
+      let data = {};
+      try { data = JSON.parse(rawTxt); } catch {}
       if (resp.ok && data && (data.status === 200 || data.consignment)) {
         const c = data.consignment || data;
         entry.consignmentId = String(c.consignment_id || '');
@@ -593,7 +633,11 @@ async function dispatchOrderToCourier(order, providerOverride = null, triggerSou
         entry.dispatchState = 'live_booked';
       } else {
         entry.dispatchState = 'failed';
-        entry.dispatchError = data.message || (data.errors && JSON.stringify(data.errors)) || `Steadfast HTTP ${resp.status}`;
+        let errDetail = data.message || (data.errors && JSON.stringify(data.errors)) || rawTxt.trim() || `Steadfast HTTP ${resp.status}`;
+        if (/account is not active/i.test(errDetail)) {
+          errDetail = 'Steadfast API: Account is not active! Please activate API Parcel Creation from Steadfast Support / Dashboard.';
+        }
+        entry.dispatchError = errDetail;
       }
     } else if (providerId === 'pathao' && p.mode === 'live' && p.clientId && p.clientSecret && p.username && p.password && p.storeId) {
       const base = (p.liveBaseUrl || 'https://api-hermes.pathao.com').replace(/\/$/, '');
@@ -993,7 +1037,7 @@ module.exports = async function handler(req, res) {
       const isDhaka = district.toLowerCase().includes('dhaka');
       const deliveryFee = isDhaka && subtotal >= freeMin ? 0 : (isDhaka ? Number(settings.dhaka_delivery_fee || 80) : Number(settings.outside_dhaka_fee || 150));
       const total = Math.max(0, subtotal - discount + deliveryFee);
-      const orderRef = `MM-${Math.floor(1000 + Math.random() * 8999)}`;
+      const orderRef = await nextOrderRef();
 
       let gws = await sb(`mm_payment_gateways?id=eq.${encodeURIComponent(paymentMethod)}&limit=1`);
       if (!gws || !gws.length) {
@@ -1388,7 +1432,17 @@ module.exports = async function handler(req, res) {
           const r = await fetch(`${base}/get_balance`, { headers: { 'Api-Key': p.apiKey, 'Secret-Key': p.secretKey, 'Accept': 'application/json' } });
           const d = await r.json().catch(() => ({}));
           if (r.ok && d && (d.status === 200 || d.current_balance !== undefined)) {
-            return sendJson(res, { ok: true, message: `Steadfast Live Connected! Current Balance: ৳${Number(d.current_balance || 0).toLocaleString()}` });
+            const bal = Number(d.current_balance || 0).toLocaleString();
+            const pr = await fetch(`${base}/create_order`, {
+              method: 'POST',
+              headers: { 'Api-Key': p.apiKey, 'Secret-Key': p.secretKey, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: '{}'
+            });
+            const pTxt = (await pr.text()).trim();
+            if (pr.status === 401 || /not active/i.test(pTxt)) {
+              return sendJson(res, { ok: false, message: `Steadfast Keys Valid (Balance: ৳${bal}), BUT Steadfast returned: "${pTxt}". Contact Steadfast Support to activate API order creation for your account.` }, 400);
+            }
+            return sendJson(res, { ok: true, message: `Steadfast Live Connected & Active for Auto-Booking! Balance: ৳${bal}` });
           }
           return sendJson(res, { ok: false, message: d.message || `Steadfast rejected credentials (HTTP ${r.status}).` }, 400);
         } catch (e) {
@@ -1461,6 +1515,177 @@ module.exports = async function handler(req, res) {
         for (const r of extra || []) if (!seen.has(r.order_ref)) { (rows = rows || []).push(r); seen.add(r.order_ref); }
       }
       return sendJson(res, { orders: (rows || []).map((r) => attachCourier(mapOrder(r), courierMap)) });
+    }
+
+    /* ---- ADMIN INVOICE SYSTEM (AUTO ORDER INVOICES + MANUAL INVOICES) ---- */
+    if (method === 'GET' && path === '/api/admin/invoices') {
+      const [rows, courierMap, manualWrap] = await Promise.all([
+        sb('mm_orders?select=*&order=id.desc'),
+        getJsonSetting('order_courier_tracking'),
+        getJsonSetting('manual_invoices_list')
+      ]);
+      const manualList = Array.isArray(manualWrap.items) ? manualWrap.items : [];
+      const autoInvoices = (rows || []).map((r) => {
+        const o = attachCourier(mapOrder(r), courierMap);
+        const paid = o.paymentStatus === 'paid';
+        const total = Number(o.total || 0);
+        return {
+          id: `auto-${o.orderRef}`,
+          invoiceNo: formatAutoInvoiceNo(o.orderRef),
+          type: 'auto',
+          orderRef: o.orderRef,
+          issueDate: String(o.createdAt || '').slice(0, 10),
+          dueDate: String(o.createdAt || '').slice(0, 10),
+          customerName: o.customerName,
+          phone: o.phone,
+          email: o.email,
+          address: o.address,
+          district: o.district,
+          items: (o.items || []).map((i) => ({ name: i.name || 'Item', size: i.size || '', qty: Math.max(1, Number(i.qty || 1)), unitPrice: Number(i.priceBdt || i.unitPrice || 0) })),
+          subtotal: Number(o.subtotal || 0),
+          discount: Number(o.discount || 0),
+          promoCode: o.promoCode || '',
+          deliveryFee: Number(o.deliveryFee || 0),
+          total,
+          advancePaid: paid ? total : 0,
+          balanceDue: paid ? 0 : total,
+          paymentMethod: String(o.paymentMethod || 'COD').toUpperCase(),
+          paymentStatus: paid ? 'paid' : 'unpaid',
+          transactionId: o.transactionId || '',
+          orderStatus: o.orderStatus || 'Pending',
+          courierName: o.courierName || '',
+          trackingCode: o.trackingCode || '',
+          notes: o.notes || '',
+          createdAt: o.createdAt || '',
+          sortId: Number(o.id || 0)
+        };
+      });
+      const all = [...manualList, ...autoInvoices].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || (Number(b.sortId || 0) - Number(a.sortId || 0)));
+      let totalBilled = 0, totalPaid = 0, totalDue = 0;
+      for (const inv of all) {
+        if (inv.orderStatus === 'Cancelled') continue;
+        totalBilled += Number(inv.total || 0);
+        totalPaid += Number(inv.advancePaid || 0);
+        totalDue += Number(inv.balanceDue || 0);
+      }
+      return sendJson(res, {
+        invoices: all,
+        nextManualInvoiceNo: await nextManualInvoiceNo(manualList, false),
+        stats: { totalCount: all.length, autoCount: autoInvoices.length, manualCount: manualList.length, totalBilled, totalPaid, totalDue }
+      });
+    }
+
+    if (method === 'POST' && path === '/api/admin/invoices') {
+      const b = await readBody(req);
+      const name = (b.customerName || '').trim();
+      const rawItems = Array.isArray(b.items) ? b.items : [];
+      if (!name || !rawItems.length) return sendJson(res, { error: 'Customer name and at least 1 item are required.' }, 400);
+      const cleanItems = rawItems
+        .map((it) => ({ name: (it.name || '').trim(), size: (it.size || '').trim(), qty: Math.max(1, Number(it.qty || 1)), unitPrice: Math.max(0, Number(it.unitPrice ?? it.priceBdt ?? 0)) }))
+        .filter((it) => it.name);
+      if (!cleanItems.length) return sendJson(res, { error: 'Add at least one valid item.' }, 400);
+      const subtotal = cleanItems.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+      const discount = Math.max(0, Number(b.discount || 0));
+      const deliveryFee = Math.max(0, Number(b.deliveryFee || 0));
+      const total = Math.max(0, subtotal - discount + deliveryFee);
+      let payStatus = String(b.paymentStatus || 'unpaid').toLowerCase().trim();
+      const advance = payStatus === 'paid' ? total : Math.min(total, Math.max(0, Number(b.advancePaid || 0)));
+      const due = Math.max(0, total - advance);
+      if (advance >= total && total > 0) payStatus = 'paid';
+      else if (advance > 0 && due > 0) payStatus = 'partial';
+      const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      const wrap = await getJsonSetting('manual_invoices_list');
+      const list = Array.isArray(wrap.items) ? wrap.items : [];
+      const autoNo = await nextManualInvoiceNo(list, true);
+      const inv = {
+        id: `man-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`,
+        invoiceNo: (b.invoiceNo || '').trim() || autoNo,
+        type: 'manual',
+        orderRef: (b.orderRef || '').trim(),
+        issueDate: (b.issueDate || '').trim() || now.slice(0, 10),
+        dueDate: (b.dueDate || '').trim() || now.slice(0, 10),
+        customerName: name,
+        phone: (b.phone || '').trim(),
+        email: (b.email || '').trim(),
+        address: (b.address || '').trim(),
+        district: (b.district || 'Dhaka Metro').trim(),
+        items: cleanItems,
+        subtotal,
+        discount,
+        promoCode: (b.promoCode || '').trim(),
+        deliveryFee,
+        total,
+        advancePaid: advance,
+        balanceDue: due,
+        paymentMethod: (b.paymentMethod || 'Cash on Delivery').trim(),
+        paymentStatus: payStatus,
+        transactionId: (b.transactionId || '').trim(),
+        orderStatus: payStatus === 'paid' ? 'Confirmed' : 'Pending',
+        courierName: (b.courierName || '').trim(),
+        trackingCode: (b.trackingCode || '').trim(),
+        notes: (b.notes || 'Thank you for shopping with Mat Mohol BD!').trim(),
+        createdAt: now
+      };
+      list.unshift(inv);
+      await setJsonSetting('manual_invoices_list', { items: list });
+      return sendJson(res, { ok: true, invoice: inv }, 201);
+    }
+
+    if (method === 'PUT' && path.startsWith('/api/admin/invoices/')) {
+      const invId = decodeURIComponent(path.split('/api/admin/invoices/')[1]);
+      const b = await readBody(req);
+      const wrap = await getJsonSetting('manual_invoices_list');
+      const list = Array.isArray(wrap.items) ? wrap.items : [];
+      const idx = list.findIndex((x) => x.id === invId);
+      if (idx === -1) return sendJson(res, { error: 'Manual invoice not found.' }, 404);
+      const old = list[idx];
+      const rawItems = Array.isArray(b.items) ? b.items : (old.items || []);
+      const cleanItems = rawItems
+        .map((it) => ({ name: (it.name || '').trim(), size: (it.size || '').trim(), qty: Math.max(1, Number(it.qty || 1)), unitPrice: Math.max(0, Number(it.unitPrice ?? it.priceBdt ?? 0)) }))
+        .filter((it) => it.name);
+      const subtotal = cleanItems.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+      const discount = Math.max(0, Number(b.discount ?? old.discount ?? 0));
+      const deliveryFee = Math.max(0, Number(b.deliveryFee ?? old.deliveryFee ?? 0));
+      const total = Math.max(0, subtotal - discount + deliveryFee);
+      let payStatus = String(b.paymentStatus ?? old.paymentStatus ?? 'unpaid').toLowerCase().trim();
+      const advance = payStatus === 'paid' ? total : Math.min(total, Math.max(0, Number(b.advancePaid ?? old.advancePaid ?? 0)));
+      const due = Math.max(0, total - advance);
+      if (advance >= total && total > 0) payStatus = 'paid';
+      else if (advance > 0 && due > 0) payStatus = 'partial';
+      list[idx] = {
+        ...old,
+        invoiceNo: (b.invoiceNo ?? old.invoiceNo).trim(),
+        issueDate: (b.issueDate ?? old.issueDate).trim(),
+        dueDate: (b.dueDate ?? old.dueDate).trim(),
+        customerName: (b.customerName ?? old.customerName).trim(),
+        phone: (b.phone ?? old.phone).trim(),
+        email: (b.email ?? old.email).trim(),
+        address: (b.address ?? old.address).trim(),
+        district: (b.district ?? old.district).trim(),
+        items: cleanItems,
+        subtotal,
+        discount,
+        deliveryFee,
+        total,
+        advancePaid: advance,
+        balanceDue: due,
+        paymentMethod: (b.paymentMethod ?? old.paymentMethod).trim(),
+        paymentStatus: payStatus,
+        transactionId: (b.transactionId ?? old.transactionId).trim(),
+        courierName: (b.courierName ?? old.courierName).trim(),
+        trackingCode: (b.trackingCode ?? old.trackingCode).trim(),
+        notes: (b.notes ?? old.notes).trim()
+      };
+      await setJsonSetting('manual_invoices_list', { items: list });
+      return sendJson(res, { ok: true, invoice: list[idx] });
+    }
+
+    if (method === 'DELETE' && path.startsWith('/api/admin/invoices/')) {
+      const invId = decodeURIComponent(path.split('/api/admin/invoices/')[1]);
+      const wrap = await getJsonSetting('manual_invoices_list');
+      const list = (Array.isArray(wrap.items) ? wrap.items : []).filter((x) => x.id !== invId);
+      await setJsonSetting('manual_invoices_list', { items: list });
+      return sendJson(res, { ok: true });
     }
 
     if (method === 'GET' && path === '/api/admin/payments') {

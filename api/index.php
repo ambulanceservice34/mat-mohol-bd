@@ -271,6 +271,48 @@ function attach_media(array $prod, array $mediaMap): array {
     return $prod;
 }
 
+function next_order_ref(): string {
+    $settings = get_settings_obj();
+    $counter = (int)($settings['order_seq_counter'] ?? 0);
+    $rows = sb('mm_orders?select=order_ref') ?: [];
+    $maxNum = $counter;
+    foreach ($rows as $r) {
+        $ref = (string)($r['order_ref'] ?? '');
+        if (preg_match('/^MM-(\d+)$/', $ref, $m)) {
+            $n = (int)$m[1];
+            if ($n > $maxNum && $n < 999999) $maxNum = $n;
+        }
+    }
+    $next = $maxNum + 1;
+    sb('mm_settings', 'POST', [['key' => 'order_seq_counter', 'value' => (string)$next]], 'resolution=merge-duplicates');
+    return 'MM-' . str_pad((string)$next, 4, '0', STR_PAD_LEFT);
+}
+
+function next_manual_invoice_no(array $manualList, bool $increment = false): string {
+    $settings = get_settings_obj();
+    $counter = (int)($settings['manual_invoice_seq_counter'] ?? 0);
+    $maxNum = $counter;
+    foreach ($manualList as $inv) {
+        $no = (string)($inv['invoiceNo'] ?? '');
+        if (preg_match('/^INV-M-(\d+)$/', $no, $m)) {
+            $n = (int)$m[1];
+            if ($n > $maxNum) $maxNum = $n;
+        }
+    }
+    $next = $maxNum + 1;
+    if ($increment) {
+        sb('mm_settings', 'POST', [['key' => 'manual_invoice_seq_counter', 'value' => (string)$next]], 'resolution=merge-duplicates');
+    }
+    return 'INV-M-' . str_pad((string)$next, 4, '0', STR_PAD_LEFT);
+}
+
+function format_auto_invoice_no(string $orderRef): string {
+    if (preg_match('/^MM-(\d+)$/', $orderRef, $m)) {
+        return 'INV-' . str_pad($m[1], 4, '0', STR_PAD_LEFT);
+    }
+    return 'INV-' . $orderRef;
+}
+
 function default_courier_config(): array {
     return [
         'autoSendEnabled' => true,
@@ -387,7 +429,7 @@ function http_json_req(string $url, string $method = 'GET', array $headers = [],
     $err = curl_error($ch);
     curl_close($ch);
     $json = $raw ? json_decode($raw, true) : null;
-    return ['status' => $code, 'ok' => ($code >= 200 && $code < 300), 'data' => is_array($json) ? $json : [], 'error' => $err];
+    return ['status' => $code, 'ok' => ($code >= 200 && $code < 300), 'data' => is_array($json) ? $json : [], 'raw' => trim((string)$raw), 'error' => $err];
 }
 
 function dispatch_order_to_courier(array $order, ?string $providerOverride = null, string $triggerSource = 'manual'): array {
@@ -444,7 +486,12 @@ function dispatch_order_to_courier(array $order, ?string $providerOverride = nul
                 $entry['dispatchState'] = 'live_booked';
             } else {
                 $entry['dispatchState'] = 'failed';
-                $entry['dispatchError'] = (string)($d['message'] ?? ('Steadfast HTTP ' . $r['status']));
+                $rawMsg = trim(strip_tags((string)($r['raw'] ?? '')));
+                $errDetail = (string)($d['message'] ?? ($d['errors'] ? json_encode($d['errors']) : ($rawMsg !== '' ? $rawMsg : ('Steadfast HTTP ' . $r['status']))));
+                if (stripos($errDetail, 'Account is not active') !== false) {
+                    $errDetail = 'Steadfast API: Account is not active! Please activate API Parcel Creation from Steadfast Support / Dashboard.';
+                }
+                $entry['dispatchError'] = $errDetail;
             }
         } elseif ($providerId === 'pathao' && ($p['mode'] ?? '') === 'live' && !empty($p['clientId']) && !empty($p['clientSecret']) && !empty($p['username']) && !empty($p['password']) && !empty($p['storeId'])) {
             $base = rtrim((string)($p['liveBaseUrl'] ?: 'https://api-hermes.pathao.com'), '/');
@@ -832,7 +879,7 @@ try {
         $isDhaka = stripos($district, 'dhaka') !== false;
         $deliveryFee = ($isDhaka && $subtotal >= $freeMin) ? 0 : ($isDhaka ? (float)($settings['dhaka_delivery_fee'] ?? 80) : (float)($settings['outside_dhaka_fee'] ?? 150));
         $total = max(0, $subtotal - $discount + $deliveryFee);
-        $orderRef = 'MM-' . random_int(1000, 9999);
+        $orderRef = next_order_ref();
 
         $gws = sb('mm_payment_gateways?id=eq.' . rawurlencode($paymentMethod) . '&limit=1') ?: [];
         if (empty($gws)) {
@@ -1220,9 +1267,18 @@ try {
             $base = rtrim((string)($p['baseUrl'] ?: 'https://portal.packzy.com/api/v1'), '/');
             $r = http_json_req($base . '/get_balance', 'GET', ['Api-Key: ' . $p['apiKey'], 'Secret-Key: ' . $p['secretKey'], 'Accept: application/json']);
             if ($r['ok'] && (($r['data']['status'] ?? 0) === 200 || array_key_exists('current_balance', $r['data']))) {
-                send_json(['ok' => true, 'message' => 'Steadfast Live Connected! Current Balance: ৳' . number_format((float)($r['data']['current_balance'] ?? 0))]);
+                $bal = number_format((float)($r['data']['current_balance'] ?? 0));
+                $probe = http_json_req($base . '/create_order', 'POST', [
+                    'Api-Key: ' . $p['apiKey'], 'Secret-Key: ' . $p['secretKey'], 'Content-Type: application/json', 'Accept: application/json'
+                ], []);
+                $probeMsg = trim(strip_tags((string)($probe['raw'] ?? '')));
+                if ($probe['status'] === 401 || stripos($probeMsg, 'not active') !== false) {
+                    send_json(['ok' => false, 'message' => "Steadfast Keys Valid (Balance: ৳{$bal}), BUT Steadfast returned: \"{$probeMsg}\". Contact Steadfast Support to activate API order creation for your account."], 400);
+                }
+                send_json(['ok' => true, 'message' => "Steadfast Live Connected & Active for Auto-Booking! Balance: ৳{$bal}"]);
             }
-            send_json(['ok' => false, 'message' => (string)($r['data']['message'] ?? ('Steadfast rejected credentials (HTTP ' . $r['status'] . ').'))], 400);
+            $rawMsg = trim(strip_tags((string)($r['raw'] ?? '')));
+            send_json(['ok' => false, 'message' => (string)($r['data']['message'] ?? ($rawMsg !== '' ? $rawMsg : ('Steadfast rejected credentials (HTTP ' . $r['status'] . ').')))], 400);
         }
         if ($pid === 'pathao') {
             if (empty($p['clientId']) || empty($p['clientSecret']) || empty($p['username']) || empty($p['password'])) {
@@ -1294,6 +1350,243 @@ try {
             }
         }
         send_json(['orders' => array_map(fn($r) => attach_courier(map_order($r), $courierMap), $rows)]);
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/orders/renumber-serial') {
+        $rows = sb('mm_orders?select=id,order_ref&order=id.asc') ?: [];
+        $courierMap = get_json_setting('order_courier_tracking');
+        $newCourierMap = [];
+        $mapping = [];
+        // Pass 1: temporary unique refs to avoid unique constraint collision
+        foreach ($rows as $idx => $r) {
+            sb('mm_orders?id=eq.' . rawurlencode((string)$r['id']), 'PATCH', ['order_ref' => 'TMP-SEQ-' . ($idx + 1)]);
+        }
+        // Pass 2: assign clean sequential MM-0001, MM-0002, ...
+        foreach ($rows as $idx => $r) {
+            $oldRef = (string)$r['order_ref'];
+            $newRef = 'MM-' . str_pad((string)($idx + 1), 4, '0', STR_PAD_LEFT);
+            sb('mm_orders?id=eq.' . rawurlencode((string)$r['id']), 'PATCH', ['order_ref' => $newRef]);
+            $mapping[$oldRef] = $newRef;
+            if (isset($courierMap[$oldRef]) && is_array($courierMap[$oldRef])) {
+                $newCourierMap[$newRef] = $courierMap[$oldRef];
+            }
+        }
+        set_json_setting('order_courier_tracking', $newCourierMap);
+        sb('mm_settings', 'POST', [['key' => 'order_seq_counter', 'value' => (string)count($rows)]], 'resolution=merge-duplicates');
+        send_json(['ok' => true, 'count' => count($rows), 'mapping' => $mapping]);
+    }
+
+    /* ---- ADMIN INVOICE SYSTEM (AUTO ORDER INVOICES + MANUAL INVOICES) ---- */
+    if ($method === 'GET' && $path === '/api/admin/invoices') {
+        $rows = sb('mm_orders?select=*&order=id.desc') ?: [];
+        $courierMap = get_json_setting('order_courier_tracking');
+        $manualWrap = get_json_setting('manual_invoices_list');
+        $manualList = (isset($manualWrap['items']) && is_array($manualWrap['items'])) ? $manualWrap['items'] : [];
+
+        $autoInvoices = array_map(function($r) use ($courierMap) {
+            $o = attach_courier(map_order($r), $courierMap);
+            $paid = (($o['paymentStatus'] ?? '') === 'paid');
+            $total = (float)($o['total'] ?? 0);
+            return [
+                'id' => 'auto-' . $o['orderRef'],
+                'invoiceNo' => format_auto_invoice_no((string)$o['orderRef']),
+                'type' => 'auto',
+                'orderRef' => $o['orderRef'],
+                'issueDate' => substr((string)$o['createdAt'], 0, 10),
+                'dueDate' => substr((string)$o['createdAt'], 0, 10),
+                'customerName' => $o['customerName'],
+                'phone' => $o['phone'],
+                'email' => $o['email'],
+                'address' => $o['address'],
+                'district' => $o['district'],
+                'items' => array_map(fn($i) => [
+                    'name' => (string)($i['name'] ?? 'Item'),
+                    'size' => (string)($i['size'] ?? ''),
+                    'qty' => max(1, (int)($i['qty'] ?? 1)),
+                    'unitPrice' => (float)($i['priceBdt'] ?? $i['unitPrice'] ?? 0)
+                ], is_array($o['items'] ?? null) ? $o['items'] : []),
+                'subtotal' => (float)($o['subtotal'] ?? 0),
+                'discount' => (float)($o['discount'] ?? 0),
+                'promoCode' => (string)($o['promoCode'] ?? ''),
+                'deliveryFee' => (float)($o['deliveryFee'] ?? 0),
+                'total' => $total,
+                'advancePaid' => $paid ? $total : 0,
+                'balanceDue' => $paid ? 0 : $total,
+                'paymentMethod' => strtoupper((string)($o['paymentMethod'] ?? 'COD')),
+                'paymentStatus' => $paid ? 'paid' : 'unpaid',
+                'transactionId' => (string)($o['transactionId'] ?? ''),
+                'orderStatus' => (string)($o['orderStatus'] ?? 'Pending'),
+                'courierName' => (string)($o['courierName'] ?? ''),
+                'trackingCode' => (string)($o['trackingCode'] ?? ''),
+                'notes' => (string)($o['notes'] ?? ''),
+                'createdAt' => (string)$o['createdAt'],
+                'sortId' => (int)($o['id'] ?? 0)
+            ];
+        }, $rows);
+
+        $all = array_merge($manualList, $autoInvoices);
+        usort($all, function($a, $b) {
+            $cmp = strcmp((string)($b['createdAt'] ?? ''), (string)($a['createdAt'] ?? ''));
+            if ($cmp !== 0) return $cmp;
+            return ((int)($b['sortId'] ?? 0)) <=> ((int)($a['sortId'] ?? 0));
+        });
+        $totalBilled = 0; $totalPaid = 0; $totalDue = 0;
+        foreach ($all as $inv) {
+            if (($inv['orderStatus'] ?? '') === 'Cancelled') continue;
+            $totalBilled += (float)($inv['total'] ?? 0);
+            $totalPaid += (float)($inv['advancePaid'] ?? 0);
+            $totalDue += (float)($inv['balanceDue'] ?? 0);
+        }
+        send_json([
+            'invoices' => $all,
+            'nextManualInvoiceNo' => next_manual_invoice_no($manualList, false),
+            'stats' => [
+                'totalCount' => count($all),
+                'autoCount' => count($autoInvoices),
+                'manualCount' => count($manualList),
+                'totalBilled' => $totalBilled,
+                'totalPaid' => $totalPaid,
+                'totalDue' => $totalDue
+            ]
+        ]);
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/invoices') {
+        $b = read_json_body();
+        $name = trim((string)($b['customerName'] ?? ''));
+        $items = is_array($b['items'] ?? null) ? $b['items'] : [];
+        if ($name === '' || empty($items)) send_json(['error' => 'Customer name and at least 1 item are required.'], 400);
+
+        $cleanItems = [];
+        $subtotal = 0;
+        foreach ($items as $it) {
+            $iname = trim((string)($it['name'] ?? ''));
+            if ($iname === '') continue;
+            $qty = max(1, (int)($it['qty'] ?? 1));
+            $up = max(0, (float)($it['unitPrice'] ?? $it['priceBdt'] ?? 0));
+            $subtotal += $qty * $up;
+            $cleanItems[] = ['name' => $iname, 'size' => trim((string)($it['size'] ?? '')), 'qty' => $qty, 'unitPrice' => $up];
+        }
+        if (empty($cleanItems)) send_json(['error' => 'Add at least one valid item with a name.'], 400);
+
+        $discount = max(0, (float)($b['discount'] ?? 0));
+        $deliveryFee = max(0, (float)($b['deliveryFee'] ?? 0));
+        $total = max(0, $subtotal - $discount + $deliveryFee);
+        $payStatus = strtolower(trim((string)($b['paymentStatus'] ?? 'unpaid')));
+        $advance = ($payStatus === 'paid') ? $total : min($total, max(0, (float)($b['advancePaid'] ?? 0)));
+        $due = max(0, $total - $advance);
+        if ($advance >= $total && $total > 0) $payStatus = 'paid';
+        elseif ($advance > 0 && $due > 0) $payStatus = 'partial';
+
+        $wrap = get_json_setting('manual_invoices_list');
+        $list = (isset($wrap['items']) && is_array($wrap['items'])) ? $wrap['items'] : [];
+        $id = 'man-' . round(microtime(true) * 1000) . '-' . random_int(100, 999);
+        $autoNo = next_manual_invoice_no($list, true);
+        $invNo = trim((string)($b['invoiceNo'] ?? '')) ?: $autoNo;
+        $now = gmdate('Y-m-d H:i:s');
+        $inv = [
+            'id' => $id,
+            'invoiceNo' => $invNo,
+            'type' => 'manual',
+            'orderRef' => trim((string)($b['orderRef'] ?? '')),
+            'issueDate' => trim((string)($b['issueDate'] ?? '')) ?: gmdate('Y-m-d'),
+            'dueDate' => trim((string)($b['dueDate'] ?? '')) ?: gmdate('Y-m-d'),
+            'customerName' => $name,
+            'phone' => trim((string)($b['phone'] ?? '')),
+            'email' => trim((string)($b['email'] ?? '')),
+            'address' => trim((string)($b['address'] ?? '')),
+            'district' => trim((string)($b['district'] ?? 'Dhaka Metro')),
+            'items' => $cleanItems,
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'promoCode' => trim((string)($b['promoCode'] ?? '')),
+            'deliveryFee' => $deliveryFee,
+            'total' => $total,
+            'advancePaid' => $advance,
+            'balanceDue' => $due,
+            'paymentMethod' => trim((string)($b['paymentMethod'] ?? 'Cash on Delivery')),
+            'paymentStatus' => $payStatus,
+            'transactionId' => trim((string)($b['transactionId'] ?? '')),
+            'orderStatus' => ($payStatus === 'paid') ? 'Confirmed' : 'Pending',
+            'courierName' => trim((string)($b['courierName'] ?? '')),
+            'trackingCode' => trim((string)($b['trackingCode'] ?? '')),
+            'notes' => trim((string)($b['notes'] ?? 'Thank you for shopping with Mat Mohol BD!')),
+            'createdAt' => $now
+        ];
+        array_unshift($list, $inv);
+        set_json_setting('manual_invoices_list', ['items' => $list]);
+        send_json(['ok' => true, 'invoice' => $inv], 201);
+    }
+
+    if ($method === 'PUT' && strpos($path, '/api/admin/invoices/') === 0) {
+        $invId = rawurldecode(substr($path, strlen('/api/admin/invoices/')));
+        $b = read_json_body();
+        $wrap = get_json_setting('manual_invoices_list');
+        $list = (isset($wrap['items']) && is_array($wrap['items'])) ? $wrap['items'] : [];
+        $found = false;
+        $updatedInv = null;
+        foreach ($list as $idx => $old) {
+            if (($old['id'] ?? '') === $invId) {
+                $items = is_array($b['items'] ?? null) ? $b['items'] : ($old['items'] ?? []);
+                $cleanItems = [];
+                $subtotal = 0;
+                foreach ($items as $it) {
+                    $iname = trim((string)($it['name'] ?? ''));
+                    if ($iname === '') continue;
+                    $qty = max(1, (int)($it['qty'] ?? 1));
+                    $up = max(0, (float)($it['unitPrice'] ?? $it['priceBdt'] ?? 0));
+                    $subtotal += $qty * $up;
+                    $cleanItems[] = ['name' => $iname, 'size' => trim((string)($it['size'] ?? '')), 'qty' => $qty, 'unitPrice' => $up];
+                }
+                $discount = max(0, (float)($b['discount'] ?? $old['discount'] ?? 0));
+                $deliveryFee = max(0, (float)($b['deliveryFee'] ?? $old['deliveryFee'] ?? 0));
+                $total = max(0, $subtotal - $discount + $deliveryFee);
+                $payStatus = strtolower(trim((string)($b['paymentStatus'] ?? $old['paymentStatus'] ?? 'unpaid')));
+                $advance = ($payStatus === 'paid') ? $total : min($total, max(0, (float)($b['advancePaid'] ?? $old['advancePaid'] ?? 0)));
+                $due = max(0, $total - $advance);
+                if ($advance >= $total && $total > 0) $payStatus = 'paid';
+                elseif ($advance > 0 && $due > 0) $payStatus = 'partial';
+
+                $updatedInv = array_merge($old, [
+                    'invoiceNo' => trim((string)($b['invoiceNo'] ?? $old['invoiceNo'])),
+                    'issueDate' => trim((string)($b['issueDate'] ?? $old['issueDate'])),
+                    'dueDate' => trim((string)($b['dueDate'] ?? $old['dueDate'])),
+                    'customerName' => trim((string)($b['customerName'] ?? $old['customerName'])),
+                    'phone' => trim((string)($b['phone'] ?? $old['phone'])),
+                    'email' => trim((string)($b['email'] ?? $old['email'])),
+                    'address' => trim((string)($b['address'] ?? $old['address'])),
+                    'district' => trim((string)($b['district'] ?? $old['district'])),
+                    'items' => $cleanItems,
+                    'subtotal' => $subtotal,
+                    'discount' => $discount,
+                    'deliveryFee' => $deliveryFee,
+                    'total' => $total,
+                    'advancePaid' => $advance,
+                    'balanceDue' => $due,
+                    'paymentMethod' => trim((string)($b['paymentMethod'] ?? $old['paymentMethod'])),
+                    'paymentStatus' => $payStatus,
+                    'transactionId' => trim((string)($b['transactionId'] ?? $old['transactionId'])),
+                    'courierName' => trim((string)($b['courierName'] ?? $old['courierName'])),
+                    'trackingCode' => trim((string)($b['trackingCode'] ?? $old['trackingCode'])),
+                    'notes' => trim((string)($b['notes'] ?? $old['notes']))
+                ]);
+                $list[$idx] = $updatedInv;
+                $found = true;
+                break;
+            }
+        }
+        if (!$found) send_json(['error' => 'Manual invoice not found.'], 404);
+        set_json_setting('manual_invoices_list', ['items' => $list]);
+        send_json(['ok' => true, 'invoice' => $updatedInv]);
+    }
+
+    if ($method === 'DELETE' && strpos($path, '/api/admin/invoices/') === 0) {
+        $invId = rawurldecode(substr($path, strlen('/api/admin/invoices/')));
+        $wrap = get_json_setting('manual_invoices_list');
+        $list = (isset($wrap['items']) && is_array($wrap['items'])) ? $wrap['items'] : [];
+        $next = array_values(array_filter($list, fn($i) => ($i['id'] ?? '') !== $invId));
+        set_json_setting('manual_invoices_list', ['items' => $next]);
+        send_json(['ok' => true]);
     }
 
     if ($method === 'GET' && $path === '/api/admin/payments') {
